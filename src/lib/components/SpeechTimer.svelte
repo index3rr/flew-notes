@@ -206,8 +206,10 @@
 		font-weight: var(--font-weight);
 	}
 
-	button:hover {
-		background-color: var(--this-background-indent);
+	@media (hover: hover) {
+		button:hover {
+			background-color: var(--this-background-indent);
+		}
 	}
 	button:active {
 		transition: none;

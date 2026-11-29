@@ -223,8 +223,10 @@
 		overflow-wrap: anywhere;
 		transition: background var(--transition-speed);
 	}
-	.block-title:hover {
-		background: var(--background-indent);
+	@media (hover: hover) {
+		.block-title:hover {
+			background: var(--background-indent);
+		}
 	}
 	.block-title:active {
 		transition: none;

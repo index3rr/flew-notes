@@ -316,3 +316,16 @@ button,
 [role='button'] {
 	touch-action: manipulation;
 }
+
+body.coarse button,
+body.coarse [role='button'],
+body.coarse select,
+body.coarse input:not([type='hidden'], [type='radio'], [type='checkbox']) {
+	min-height: 44px;
+	min-width: 44px;
+}
+body.coarse input:not([type='range']),
+body.coarse textarea,
+body.coarse select {
+	font-size: max(var(--font-size), 16px);
+}

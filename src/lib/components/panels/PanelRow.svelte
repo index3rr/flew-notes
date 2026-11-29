@@ -57,11 +57,15 @@
 	.content:disabled {
 		color: var(--this-text-weak);
 	}
-	.content:hover {
-		background: var(--this-background-indent);
+	@media (hover: hover) {
+		.content:hover {
+			background: var(--this-background-indent);
+		}
 	}
-	.content:disabled:hover {
-		background: none;
+	@media (hover: hover) {
+		.content:disabled:hover {
+			background: none;
+		}
 	}
 	.content:active,
 	.content.selected {

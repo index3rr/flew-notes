@@ -175,9 +175,13 @@
 	.page.selected {
 		background: var(--this-background-active);
 	}
-	.page:hover,
 	.page:active {
 		background: var(--this-background-active);
+	}
+	@media (hover: hover) {
+		.page:hover {
+			background: var(--this-background-active);
+		}
 	}
 	.page:active {
 		transition: none;

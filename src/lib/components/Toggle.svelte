@@ -46,8 +46,10 @@
 		border-radius: var(--border-radius);
 		transition: background var(--transition-speed);
 	}
-	.background:hover {
-		background-color: var(--this-background-active);
+	@media (hover: hover) {
+		.background:hover {
+			background-color: var(--this-background-active);
+		}
 	}
 	.switch {
 		position: absolute;

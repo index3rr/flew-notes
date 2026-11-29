@@ -37,11 +37,15 @@
 	.arrowBelow {
 		transition: rotate var(--transition-speed);
 	}
-	:global(.foldParent:hover) .arrowAbove {
-		rotate: -180deg;
+	@media (hover: hover) {
+		:global(.foldParent:hover) .arrowAbove {
+			rotate: -180deg;
+		}
 	}
 
-	:global(.foldParent:hover) .arrowBelow {
-		rotate: 180deg;
+	@media (hover: hover) {
+		:global(.foldParent:hover) .arrowBelow {
+			rotate: 180deg;
+		}
 	}
 </style>

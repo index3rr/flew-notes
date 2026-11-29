@@ -303,8 +303,10 @@
 		cursor: pointer;
 	}
 
-	.outline button:hover {
-		background-color: var(--this-background-indent);
+	@media (hover: hover) {
+		.outline button:hover {
+			background-color: var(--this-background-indent);
+		}
 	}
 
 	.outline button:active {

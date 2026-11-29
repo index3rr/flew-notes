@@ -638,16 +638,22 @@
 		background: var(--background-active);
 		margin-block: var(--padding-small);
 	}
-	.entry:hover {
-		background: var(--background-indent);
+	@media (hover: hover) {
+		.entry:hover {
+			background: var(--background-indent);
+		}
 	}
 	.entry :global(button.top) {
 		opacity: 0;
 		transition: opacity var(--transition-speed), background var(--transition-speed);
 	}
-	.entry:hover :global(button.top),
 	.entry :global(button.top:focus-visible) {
 		opacity: 1;
+	}
+	@media (hover: hover) {
+		.entry:hover :global(button.top) {
+			opacity: 1;
+		}
 	}
 	.text {
 		flex: 1;
@@ -661,5 +667,10 @@
 		display: flex;
 		justify-content: flex-end;
 		flex-shrink: 0;
+	}
+	@media (hover: none) {
+		.entry :global(button.top) {
+			opacity: 1;
+		}
 	}
 </style>

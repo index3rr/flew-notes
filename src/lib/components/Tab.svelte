@@ -53,8 +53,10 @@
 	button.empty {
 		color: var(--this-text-weak);
 	}
-	button:hover {
-		background-color: var(--this-background-indent);
+	@media (hover: hover) {
+		button:hover {
+			background-color: var(--this-background-indent);
+		}
 	}
 	button:active {
 		transition: none;

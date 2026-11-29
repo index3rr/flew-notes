@@ -292,14 +292,14 @@
 			document.body.style.setProperty('--font-size', roundedRemFontSize + 'rem');
 		})
 	);
-	onDestroy(
-		settings.subscribe(Object.keys(cssVarIndex), function (key: string) {
-			const name = cssVarIndex[key].name;
-			const value = settings.data[key].value;
-			const unit = cssVarIndex[key].unit;
-			document.body.style.setProperty(`--${name}`, `${value}${unit}`);
-		})
-	);
+	function writeCssVariable(key: string, coarse = $isCoarse) {
+		const { name, unit } = cssVarIndex[key];
+		const value = settings.data[key].value;
+		const effective = key === 'buttonSize' && coarse ? Math.max(44, Number(value)) : value;
+		document.body.style.setProperty(`--${name}`, `${effective}${unit}`);
+	}
+	onDestroy(settings.subscribe(Object.keys(cssVarIndex), (key) => writeCssVariable(key)));
+	$: writeCssVariable('buttonSize', $isCoarse);
 
 	let closeWindow = false;
 	onMount(function () {

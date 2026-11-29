@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canHover } from '$lib/models/viewport';
 	import { tooltipPosition } from '$lib/models/tooltipPosition';
 	import { tooltipTransition } from '../models/transition';
 	import Shortcut from './Shortcut.svelte';
@@ -35,7 +36,8 @@
 		mouseMove();
 		$tooltipState.open = true;
 	}
-	function mouseOver() {
+	function mouseOver(event: PointerEvent | FocusEvent) {
+		if (!$canHover || (event instanceof PointerEvent && event.pointerType === 'touch')) return;
 		if (!isHovered) {
 			$tooltipState.claimed = true;
 			if ($tooltipState.open) {
@@ -100,17 +102,17 @@
 	<div
 		class="element"
 		class:inline
-		on:mouseover={mouseOver}
+		on:pointerenter={mouseOver}
 		on:focus={mouseOver}
 		on:mouseleave={mouseLeave}
 		on:blur={mouseLeave}
 		bind:this={element}
-		role="tooltip"
+		role={$canHover ? 'tooltip' : undefined}
 	>
 		<slot />
 	</div>
 
-	{#if isHovered}
+	{#if $canHover && isHovered}
 		<div
 			bind:this={tooltip}
 			use:portal

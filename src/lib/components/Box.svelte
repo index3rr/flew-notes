@@ -1019,6 +1019,7 @@
 			</div>
 			{#if !isFolded && !groupParent && node.children.length == 0 && node.level < columnCount}
 				<button
+					aria-label="Add response"
 					class={`add palette-${outsidePalette}`}
 					on:click={() => {
 						addChild(0, 0);
@@ -1032,6 +1033,7 @@
 			{/if}
 			{#if isFolded}
 				<button
+					aria-label="Unfold responses"
 					class={`unfoldButton foldParent palette-${outsidePalette}`}
 					on:click={unfold}
 					on:mousedown={preventBlur}
@@ -1143,9 +1145,13 @@
 	}
 
 	.childFocus > .content,
-	.selected > .content,
-	.activeMouse .content:hover {
+	.selected > .content {
 		background: var(--this-background-indent);
+	}
+	@media (hover: hover) {
+		.activeMouse .content:hover {
+			background: var(--this-background-indent);
+		}
 	}
 	:is(.focus, .activeMouse.focus) > .content {
 		background: var(--this-background-active);
@@ -1233,18 +1239,30 @@
 		margin-left: 0;
 		border-radius: 0 3px 3px 0;
 	}
-	.line.left.right,
-	.activeMouse .line:hover {
+	.line.left.right {
 		width: calc(var(--flow-column-width));
 		border-radius: 0;
 		margin-left: 0;
 	}
+	@media (hover: hover) {
+		.activeMouse .line:hover {
+			width: calc(var(--flow-column-width));
+			border-radius: 0;
+			margin-left: 0;
+		}
+	}
 	.childFocus > .content > .barcontainer > .line,
-	:is(.focus, .focus.activeMouse) > .content > .barcontainer > .line,
-	.activeMouse .content:hover > .barcontainer > .line {
+	:is(.focus, .focus.activeMouse) > .content > .barcontainer > .line {
 		z-index: 3;
 		color: var(--this-color-fade);
 		background-color: currentColor;
+	}
+	@media (hover: hover) {
+		.activeMouse .content:hover > .barcontainer > .line {
+			z-index: 3;
+			color: var(--this-color-fade);
+			background-color: currentColor;
+		}
 	}
 
 	.barcontainer {
@@ -1303,20 +1321,38 @@
 		justify-content: flex-start;
 	}
 	.focus > .content > .add,
-	.focus > .content > .unfoldButton,
-	.activeMouse .add:hover,
-	.activeMouse .unfoldButton:hover {
+	.focus > .content > .unfoldButton {
 		opacity: 1;
 	}
+	@media (hover: hover) {
+		.activeMouse .add:hover,
+		.activeMouse .unfoldButton:hover {
+			opacity: 1;
+		}
+	}
 
-	.activeMouse .add:hover,
-	.activeMouse .unfoldButton:hover {
-		background-color: var(--this-background-indent);
+	@media (hover: hover) {
+		.activeMouse .add:hover,
+		.activeMouse .unfoldButton:hover {
+			background-color: var(--this-background-indent);
+		}
 	}
 	.add:active,
 	.activeMouse .add:active,
 	.unfoldButton:active,
 	.activeMouse .unfoldButton:active {
 		background-color: var(--this-background-active);
+	}
+	@media (hover: none) {
+		.add {
+			opacity: 1;
+		}
+	}
+	:global(body.coarse) .text {
+		box-sizing: border-box;
+		min-height: var(--button-size);
+	}
+	:global(body.coarse) .line {
+		pointer-events: none;
 	}
 </style>

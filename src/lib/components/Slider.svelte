@@ -132,24 +132,30 @@
 		background-color: hsl(var(--value), var(--slider-saturation), var(--slider-lightness));
 	}
 
-	.top:hover label {
-		background-color: var(--this-background-active);
+	@media (hover: hover) {
+		.top:hover label {
+			background-color: var(--this-background-active);
+		}
 	}
-	.top.hue:hover label {
-		background-image: linear-gradient(
-			to right,
-			hsl(360, var(--slider-saturation), var(--slider-lightness-hover)),
-			hsl(60, var(--slider-saturation), var(--slider-lightness-hover)),
-			hsl(120, var(--slider-saturation), var(--slider-lightness-hover)),
-			hsl(180, var(--slider-saturation), var(--slider-lightness-hover)),
-			hsl(240, var(--slider-saturation), var(--slider-lightness-hover)),
-			hsl(300, var(--slider-saturation), var(--slider-lightness-hover)),
-			hsl(360, var(--slider-saturation), var(--slider-lightness-hover))
-		);
+	@media (hover: hover) {
+		.top.hue:hover label {
+			background-image: linear-gradient(
+				to right,
+				hsl(360, var(--slider-saturation), var(--slider-lightness-hover)),
+				hsl(60, var(--slider-saturation), var(--slider-lightness-hover)),
+				hsl(120, var(--slider-saturation), var(--slider-lightness-hover)),
+				hsl(180, var(--slider-saturation), var(--slider-lightness-hover)),
+				hsl(240, var(--slider-saturation), var(--slider-lightness-hover)),
+				hsl(300, var(--slider-saturation), var(--slider-lightness-hover)),
+				hsl(360, var(--slider-saturation), var(--slider-lightness-hover))
+			);
+		}
 	}
-	.top.hue:hover label.small {
-		background-image: none;
-		background-color: hsl(var(--value), var(--slider-saturation), var(--slider-lightness-hover));
+	@media (hover: hover) {
+		.top.hue:hover label.small {
+			background-image: none;
+			background-color: hsl(var(--value), var(--slider-saturation), var(--slider-lightness-hover));
+		}
 	}
 
 	input[type='range'] {

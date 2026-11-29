@@ -230,8 +230,10 @@
 		white-space: nowrap;
 		transition: background var(--transition-speed);
 	}
-	.speech:hover {
-		background: var(--this-background-indent);
+	@media (hover: hover) {
+		.speech:hover {
+			background: var(--this-background-indent);
+		}
 	}
 	.speech:active,
 	.speech.selected {

@@ -12,6 +12,7 @@ function mediaStore(query: string) {
 }
 
 export const isMobile = mediaStore('(max-width: 800px), (max-height: 500px) and (pointer: coarse)');
+export const canHover = mediaStore('(hover: hover)');
 export const isCoarse = mediaStore('(pointer: coarse)');
 
 export const mobilePanelsOpen = writable(false);
