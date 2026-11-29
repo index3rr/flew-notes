@@ -423,9 +423,12 @@ export function settingTitleInOut(node: HTMLElement, { skip }: { skip: boolean }
 }
 // Panel bodies unroll below their header. The header row (the same size as the placeholder it
 // replaces) is visible from the first frame, so the panel's name never blinks.
-export function panelIn(_node: HTMLElement, { delay = 0 }: { delay?: number } = {}) {
+export function panelIn(
+	_node: HTMLElement,
+	{ delay = 0, disabled = false }: { delay?: number; disabled?: boolean } = {}
+) {
 	const duration = settings.data.transitionSpeed.value as number;
-	if (duration === 0) return { duration: 0, css: () => '' };
+	if (disabled || duration === 0) return { duration: 0, css: () => '' };
 	const header = 'calc(var(--button-size) + var(--padding) * 2)';
 	return {
 		delay: Math.min(delay, duration),

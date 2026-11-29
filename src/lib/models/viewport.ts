@@ -1,4 +1,5 @@
-import { readable } from 'svelte/store';
+import type { PanelId } from './panels';
+import { readable, writable } from 'svelte/store';
 
 function mediaStore(query: string) {
 	const media = matchMedia(query);
@@ -12,3 +13,6 @@ function mediaStore(query: string) {
 
 export const isMobile = mediaStore('(max-width: 800px), (max-height: 500px) and (pointer: coarse)');
 export const isCoarse = mediaStore('(pointer: coarse)');
+
+export const mobilePanelsOpen = writable(false);
+export const mobileActivePanel = writable<PanelId | null>(null);

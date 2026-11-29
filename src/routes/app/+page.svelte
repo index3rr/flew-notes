@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { isMobile } from '$lib/models/viewport';
+	import { isMobile, mobileActivePanel, mobilePanelsOpen } from '$lib/models/viewport';
+	import MobileSpeechClock from '$lib/components/MobileSpeechClock.svelte';
 	import MobileTabStrip from '$lib/components/MobileTabStrip.svelte';
 	import Tutorial from '$lib/components/Tutorial.svelte';
 	import Onboarding from '$lib/components/Onboarding.svelte';
@@ -43,10 +44,10 @@
 	import Settings from '$lib/components/Settings.svelte';
 	import Share from '$lib/components/Share.svelte';
 	import { dev } from '$app/environment';
-	import { openPopup } from '$lib/models/popup';
+	import { openPopup, popups } from '$lib/models/popup';
 	import type { FlowId, Nodes } from '$lib/models/node';
 	import { disconnectCardMirror, acceptCardMirrorLink } from '$lib/models/cardMirror';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { activeMouse, nodes, pendingAction, frozen } from '$lib/models/store';
 	import { createKeyDownHandler } from '$lib/models/key';
 	import Prelude from '$lib/components/Prelude.svelte';
@@ -55,7 +56,7 @@
 	import Help from '$lib/components/Help.svelte';
 	import { settings } from '$lib/models/settings';
 	import PanelContainer from '$lib/components/PanelContainer.svelte';
-	import { panelIds, panelSide } from '$lib/models/panels';
+	import { panelIds, panelIcons, panelNames, panelSide, type PanelId } from '$lib/models/panels';
 	import { history } from '$lib/models/history';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
 	import { isChangelogVersionCurrent } from '$lib/models/version';
@@ -157,13 +158,33 @@
 		});
 	});
 
+	let enabledPanels: PanelId[] = [];
 	let hasRightPanels = false;
-	let panelSubUnsub = settings.subscribe([...panelIds], () => {
-		hasRightPanels = panelIds.some(
-			(id) => panelSide(settings.data[id].value as number) === 'right'
-		);
-	});
-	onDestroy(panelSubUnsub);
+	onDestroy(
+		settings.subscribe([...panelIds], () => {
+			enabledPanels = panelIds.filter((id) => panelSide(Number(settings.data[id].value)));
+			hasRightPanels = enabledPanels.some(
+				(id) => panelSide(Number(settings.data[id].value)) === 'right'
+			);
+		})
+	);
+	$: if (!$mobileActivePanel || !enabledPanels.includes($mobileActivePanel))
+		$mobileActivePanel = enabledPanels[0] ?? null;
+	$: if (!$isMobile) $mobilePanelsOpen = false;
+
+	function togglePanels() {
+		if ($mobilePanelsOpen) {
+			$mobilePanelsOpen = false;
+			void tick().then(() => dock?.querySelector('button')?.focus());
+		} else {
+			(document.activeElement as HTMLElement | null)?.blur();
+			$mobilePanelsOpen = true;
+			void tick().then(() => panelNav?.querySelector('button')?.focus());
+		}
+	}
+
+	let dock: HTMLDivElement;
+	let panelNav: HTMLElement;
 	onDestroy(disconnectCardMirror);
 	let showFlowLibraryBar = true;
 	onDestroy(
@@ -193,6 +214,7 @@
 	);
 
 	function clickTab(id: FlowId) {
+		$mobilePanelsOpen = false;
 		blurFlow();
 		$selectedFlowId = id;
 		focusFlow();
@@ -351,6 +373,7 @@
 			maybeSaveNodes();
 	}
 	function handleKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && $mobilePanelsOpen && !$popups.length) togglePanels();
 		$activeMouse = false;
 		keyDownHandler(e);
 	}
@@ -514,9 +537,14 @@
 		hidden
 		on:change={(event) => readUpload(event, $library.connected && !$library.imported)}
 	/>
-	<div class="grid" class:mobile={$isMobile} class:showPrelude={!$documentOpen}>
+	<div
+		class="grid"
+		class:mobile={$isMobile}
+		class:sheetOpen={$isMobile && $mobilePanelsOpen}
+		class:showPrelude={!$documentOpen}
+	>
 		<div class="sidebar">
-			<div class="sidebar-head">
+			<div class="sidebar-head" inert={$isMobile && $mobilePanelsOpen}>
 				<div class="header">
 					<ButtonBar
 						wrap
@@ -598,6 +626,7 @@
 						? 'Not saved to disk'
 						: $saveStatus}
 				</p>
+				{#if $isMobile}<MobileSpeechClock />{/if}
 				{#if libraryError && $nodes.root.children.length}<p role="alert">{libraryError}</p>{/if}
 			</div>
 			<PanelContainer
@@ -611,7 +640,7 @@
 		</div>
 		{#if $documentOpen}
 			{#if $isMobile}
-				<div class="mobile-tabs">
+				<div class="mobile-tabs" inert={$mobilePanelsOpen}>
 					<MobileTabStrip
 						selectedFlowId={$selectedFlowId}
 						{clickTab}
@@ -622,14 +651,20 @@
 			{/if}
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}
 				{#key $selectedFlowId}
-					<div class="title" class:full-width={!showToolbar} use:highlightTutorial={1}>
+					<div
+						class="title"
+						inert={$isMobile && $mobilePanelsOpen}
+						class:full-width={!showToolbar}
+						use:highlightTutorial={1}
+					>
 						<Title flowId={$selectedFlowId} deleteSelf={() => deleteFlowAndFocus()} />
 					</div>
-					{#if showToolbar}<div class="box-control">
+					{#if showToolbar && !$isMobile}<div class="box-control">
 							<BoxControl flowId={$selectedFlowId} />
 						</div>{/if}
 					<div
 						class="flow"
+						inert={$isMobile && $mobilePanelsOpen}
 						use:highlightTutorial={$tutorialStep === 3 ? 3 : null}
 						class:customScrollbar={settings.data.customScrollbar.value}
 						on:scroll={fixScroll}
@@ -638,7 +673,7 @@
 					</div>
 				{/key}
 			{:else}
-				<div class="flow empty-flow">
+				<div class="flow empty-flow" inert={$isMobile && $mobilePanelsOpen}>
 					<div class="empty-document">
 						{#if !$isMobile}<AddTab {addFlow} bind:switchSpeakers />{/if}<Button
 							icon="undo"
@@ -650,7 +685,7 @@
 				</div>
 			{/if}
 		{:else}
-			<div class="prelude">
+			<div class="prelude" inert={$isMobile && $mobilePanelsOpen}>
 				{#if showFlowLibraryBar && (!$showTutorial || $tutorialStep === 4)}
 					<FlowLibrarySetup bind:busy={libraryBusy} bind:error={libraryError} />
 				{/if}
@@ -666,6 +701,45 @@
 				</div>
 			</div>
 		{/if}
+		{#if $isMobile}
+			<div class="mobile-dock" bind:this={dock} inert={$mobilePanelsOpen}>
+				<Button icon="tabs" ariaLabel="Open panels" tooltip="open panels" on:click={togglePanels} />
+				{#if showToolbar && $selectedFlowId && $nodes[$selectedFlowId]}
+					<div class="box-control">
+						<BoxControl flowId={$selectedFlowId} />
+					</div>
+				{/if}
+			</div>
+			{#if $mobilePanelsOpen}
+				<div class="sheet-back" aria-hidden="true" />
+				<nav class="panel-nav" aria-label="Panels" bind:this={panelNav}>
+					<Button
+						icon="delete"
+						ariaLabel="Close panels"
+						tooltip="close panels"
+						on:click={togglePanels}
+					/>
+					<div class="panel-choices">
+						{#each enabledPanels as id (id)}
+							<Button
+								icon={panelIcons[id]}
+								ariaLabel={panelNames[id]}
+								tooltip={panelNames[id]}
+								toggled={$mobileActivePanel === id}
+								on:click={() => ($mobileActivePanel = id)}
+							/>
+						{:else}
+							<Button
+								icon="gear"
+								text="Panel settings"
+								on:click={() => openPopup(Settings, 'Settings', { initialGroup: 'Panels' })}
+							/>
+						{/each}
+					</div>
+				</nav>
+			{/if}
+		{/if}
+
 		{#if hasRightPanels || ($showTutorial && $tutorialDocked) || $panelTutorial}
 			<div class="right-sidebar">
 				{#if $panelTutorial}<div class="tutorial-card">
@@ -867,14 +941,14 @@
 	}
 	.grid.mobile {
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-areas: 'head' 'tabs' 'title' 'flow' 'box-control';
+		grid-template-areas: 'head' 'tabs' 'title' 'flow' 'dock';
 		grid-template-rows: auto auto auto minmax(0, 1fr) auto;
 		height: 100vh;
 		height: 100dvh;
 	}
 	.grid.mobile.showPrelude {
-		grid-template-areas: 'head' 'prelude';
-		grid-template-rows: auto minmax(0, 1fr);
+		grid-template-areas: 'head' 'prelude' 'dock';
+		grid-template-rows: auto minmax(0, 1fr) auto;
 	}
 	.mobile .sidebar {
 		display: contents;
@@ -923,5 +997,55 @@
 		min-width: 0;
 		overflow-x: auto;
 		overflow-y: clip;
+	}
+	.mobile-dock {
+		grid-area: dock;
+		display: flex;
+		align-items: center;
+		min-width: 0;
+		padding-inline: var(--padding-small);
+		border-radius: var(--border-radius);
+		background: var(--background);
+	}
+	.mobile .box-control {
+		flex: 1;
+	}
+	.sheet-back,
+	.panel-nav,
+	.mobile.sheetOpen .sidebar > :global(.panel-container),
+	.mobile.sheetOpen .right-sidebar {
+		position: fixed;
+		inset-inline: var(--safe-left) var(--safe-right);
+		display: flex;
+	}
+	.sheet-back {
+		inset: 0;
+		z-index: 20;
+		background: var(--background);
+	}
+	.panel-nav {
+		z-index: 22;
+		top: var(--safe-top);
+		height: var(--title-height);
+		align-items: center;
+		padding-inline: var(--padding);
+	}
+	.panel-choices {
+		display: flex;
+		min-width: 0;
+		overflow-x: auto;
+	}
+	.mobile.sheetOpen .sidebar > :global(.panel-container),
+	.mobile.sheetOpen .right-sidebar {
+		z-index: 21;
+		top: calc(var(--safe-top) + var(--title-height));
+		bottom: var(--safe-bottom);
+		width: auto;
+		height: auto;
+		pointer-events: none;
+	}
+	.mobile.sheetOpen :global(.panel),
+	.mobile.sheetOpen .tutorial-card {
+		pointer-events: auto;
 	}
 </style>

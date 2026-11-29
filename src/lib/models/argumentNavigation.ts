@@ -1,3 +1,4 @@
+import { mobilePanelsOpen } from './viewport';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { focusId, lastFocusIds, selectedFlowId } from './focus';
@@ -35,6 +36,7 @@ export function showArgument(id: BoxId, tree: Nodes = get(nodes)): boolean {
 		return values;
 	});
 	clearSelection();
+	mobilePanelsOpen.set(false);
 	selectedFlowId.set(node.value.flowId);
 	focusId.set(id);
 	void tick().then(() => {
