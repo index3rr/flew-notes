@@ -704,6 +704,7 @@
 	:global(body.app) {
 		overflow-x: clip;
 		overflow-y: clip;
+		overscroll-behavior: none;
 	}
 	.grid {
 		display: grid;
@@ -712,7 +713,8 @@
 			'sidebar title box-control'
 			'sidebar flow flow';
 		grid-template-columns: var(--sidebar-width) minmax(0, 1fr) auto;
-		padding: var(--main-margin);
+		padding: calc(var(--main-margin) + var(--safe-top)) calc(var(--main-margin) + var(--safe-right))
+			calc(var(--main-margin) + var(--safe-bottom)) calc(var(--main-margin) + var(--safe-left));
 		width: 100%;
 		height: 100%;
 		box-sizing: border-box;
@@ -726,7 +728,7 @@
 	}
 	.grid.showPrelude {
 		grid-template-areas: 'sidebar prelude';
-		grid-template-columns: var(--sidebar-width) auto;
+		grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 	}
 	.grid.showPrelude:has(.right-sidebar) {
 		grid-template-areas: 'sidebar prelude right-sidebar';
@@ -844,7 +846,7 @@
 		flex-direction: column;
 		gap: var(--gap);
 		position: relative;
-		width: calc(100vw - var(--sidebar-width) - var(--gap) * 3);
+		width: 100%;
 		height: var(--main-height);
 		grid-area: prelude;
 	}

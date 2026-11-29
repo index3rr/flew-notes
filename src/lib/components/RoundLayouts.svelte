@@ -169,6 +169,7 @@
 	.layouts {
 		width: min(calc(100vw - var(--padding-big)), 34em);
 		max-height: calc(100vh - var(--padding-big));
+		max-height: calc(100dvh - var(--padding-big));
 		box-sizing: border-box;
 		overflow: auto;
 		padding: calc(var(--button-size) + var(--padding-big)) var(--padding-big) var(--padding-big);

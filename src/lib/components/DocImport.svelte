@@ -136,6 +136,7 @@
 	.top {
 		width: min(calc(100vw - var(--padding) * 2), 600px);
 		max-height: calc(100vh - var(--padding) * 2);
+		max-height: calc(100dvh - var(--padding) * 2);
 		padding: var(--padding-big);
 		padding-top: calc(var(--button-size) + var(--padding) * 2);
 		box-sizing: border-box;

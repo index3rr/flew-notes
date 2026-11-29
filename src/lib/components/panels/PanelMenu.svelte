@@ -120,6 +120,7 @@
 	.menu {
 		width: min(calc(100vw - var(--padding-big)), 22em);
 		max-height: calc(100vh - var(--padding-big));
+		max-height: calc(100dvh - var(--padding-big));
 		box-sizing: border-box;
 		overflow-y: auto;
 		padding-top: calc(var(--button-size) + var(--padding) * 2);

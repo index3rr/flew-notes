@@ -259,6 +259,7 @@
 	.top {
 		width: min(calc(100vw - var(--padding) * 2), 700px);
 		height: min(calc(100vh - var(--padding) * 2), 600px);
+		height: min(calc(100dvh - var(--padding) * 2), 600px);
 		display: grid;
 		grid-template-columns: calc(max(130px, 20%) + var(--padding-big)) 1fr;
 	}

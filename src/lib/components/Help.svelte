@@ -95,6 +95,7 @@
 	.help {
 		width: min(calc(100vw - var(--padding-big)), 38em);
 		max-height: calc(100vh - var(--padding-big));
+		max-height: calc(100dvh - var(--padding-big));
 		overflow-y: auto;
 		box-sizing: border-box;
 		padding: calc(var(--button-size) + var(--padding-big)) var(--padding-big) var(--padding-big);

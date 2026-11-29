@@ -402,8 +402,11 @@
 <style>
 	.screen {
 		background-color: var(--color-screen);
-		width: 100vw;
+		width: 100%;
 		height: 100vh;
+		height: 100dvh;
+		box-sizing: border-box;
+		padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 		position: fixed;
 		display: flex;
 		top: 0;
@@ -413,7 +416,7 @@
 		z-index: 999;
 	}
 	.popups {
-		width: 100vw;
+		width: 100%;
 		height: min-content;
 		display: flex;
 		align-items: center;
