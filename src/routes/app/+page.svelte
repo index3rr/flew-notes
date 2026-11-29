@@ -992,6 +992,8 @@
 	}
 	.mobile .flow {
 		--view-height: 100%;
+		container-type: inline-size;
+		scroll-snap-type: x proximity;
 	}
 	.mobile .box-control {
 		min-width: 0;

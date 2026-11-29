@@ -12,6 +12,8 @@
 	const spacing = getContext<Writable<Map<BoxId, number>>>('groupReplySpacing');
 	let observer: ResizeObserver | undefined;
 	let frame = 0;
+	let settle: ReturnType<typeof setTimeout>;
+	let marker: HTMLElement;
 
 	function visible(id: BoxId) {
 		let node = $nodes[id];
@@ -89,6 +91,16 @@
 	}
 	onMount(() => {
 		observer = new ResizeObserver(schedule);
+		const scroller = marker.closest('.flow');
+		const afterScroll = () => {
+			clearTimeout(settle);
+			settle = setTimeout(schedule, 100);
+		};
+		scroller?.addEventListener('scroll', afterScroll, { passive: true });
+		return () => {
+			clearTimeout(settle);
+			scroller?.removeEventListener('scroll', afterScroll);
+		};
 	});
 	onDestroy(() => {
 		observer?.disconnect();
@@ -97,3 +109,5 @@
 		spacing.set(new Map());
 	});
 </script>
+
+<span bind:this={marker} hidden />

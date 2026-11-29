@@ -22,7 +22,7 @@
 <style>
 	.top {
 		position: relative;
-		width: var(--column-width);
+		width: var(--flow-column-width);
 		height: calc(var(--button-size) + var(--padding) * 2);
 		text-align: center;
 		box-sizing: border-box;

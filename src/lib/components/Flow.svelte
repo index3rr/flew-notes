@@ -81,12 +81,22 @@
 <style>
 	:global(body.mobile) .top {
 		height: 100%;
+		--flow-column-width: min(var(--column-width), calc(100cqw - var(--padding) * 4));
+		--flow-header-height: max(2.4em, calc(var(--button-size) + var(--padding) * 2));
+	}
+	:global(body.mobile) .column {
+		scroll-snap-align: start;
+	}
+	:global(body.mobile) .content {
+		scroll-padding-top: var(--flow-header-height);
 	}
 	.boxes {
 		position: relative;
 	}
 	.top {
-		width: calc(var(--column-width) * var(--column-count));
+		--flow-column-width: var(--column-width);
+		--flow-header-height: 2.4em;
+		width: calc(var(--flow-column-width) * var(--column-count));
 		overflow: hidden;
 	}
 	.top {
@@ -112,7 +122,7 @@
 		flex-direction: row;
 		width: auto;
 		z-index: 3;
-		height: 2.4em;
+		height: var(--flow-header-height);
 		transform: translateX(-100%);
 		background: var(--background);
 	}
@@ -134,15 +144,15 @@
 	}
 	.column {
 		height: 100%;
-		width: var(--column-width);
+		width: var(--flow-column-width);
 		border-radius: var(--border-radius);
 		background-color: var(--this-background);
 	}
 
 	.content {
 		padding-bottom: calc(var(--view-height) * 0.6);
-		padding-top: calc(2.4em + var(--padding));
-		width: calc(var(--column-width) * var(--column-count));
+		padding-top: calc(var(--flow-header-height) + var(--padding));
+		width: calc(var(--flow-column-width) * var(--column-count));
 		height: var(--view-height);
 		overflow-x: clip;
 		overflow-y: auto;

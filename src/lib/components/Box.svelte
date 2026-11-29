@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isMobile } from '$lib/models/viewport';
 	import {
 		startBoxDrag,
 		canDropBoxes,
@@ -180,6 +181,13 @@
 		// so query the real DOM textarea from the bound root element.
 		// Scope to .content so we don't pick up descendant boxes' textareas
 		// (descendants live in .children, not .content).
+		if ($isMobile) {
+			element?.querySelector(':scope > [data-box-id]')?.scrollIntoView({
+				inline: 'nearest',
+				block: 'nearest'
+			});
+			return;
+		}
 		const textareaEl = element?.querySelector<HTMLTextAreaElement>('.content textarea');
 		if (textareaEl == null) return;
 		// find the scrollable ancestor (the flow's content container)
@@ -1172,7 +1180,7 @@
 	}
 
 	.content {
-		width: var(--column-width);
+		width: var(--flow-column-width);
 		height: min-content;
 		flex-direction: row;
 		display: flex;
@@ -1286,7 +1294,7 @@
 		background-color: currentColor;
 		height: var(--line-width);
 		margin-left: var(--padding);
-		width: calc(var(--column-width) - var(--padding) * 2);
+		width: calc(var(--flow-column-width) - var(--padding) * 2);
 		border-radius: var(--border-radius-small);
 		margin-top: calc(-0.5 * var(--line-width));
 		position: absolute;
@@ -1326,17 +1334,17 @@
 		background-repeat: repeat-x;
 	}
 	.line.left {
-		width: calc(var(--column-width) - var(--padding));
+		width: calc(var(--flow-column-width) - var(--padding));
 		border-radius: 3px 0 0 3px;
 	}
 	.line.right {
-		width: calc(var(--column-width) - var(--padding));
+		width: calc(var(--flow-column-width) - var(--padding));
 		margin-left: 0;
 		border-radius: 0 3px 3px 0;
 	}
 	.line.left.right,
 	.activeMouse .line:hover {
-		width: calc(var(--column-width));
+		width: calc(var(--flow-column-width));
 		border-radius: 0;
 		margin-left: 0;
 	}
@@ -1349,7 +1357,7 @@
 	}
 
 	.barcontainer {
-		width: var(--column-width);
+		width: var(--flow-column-width);
 	}
 	.children {
 		grid-area: b;
@@ -1363,7 +1371,7 @@
 	.groupAnchor > .children {
 		grid-area: auto;
 		position: absolute;
-		left: var(--column-width);
+		left: var(--flow-column-width);
 		top: 0;
 	}
 	.box {
@@ -1380,11 +1388,11 @@
 		border: none;
 		display: block;
 		position: absolute;
-		transform: translateX(var(--column-width));
+		transform: translateX(var(--flow-column-width));
 		border-radius: var(--border-radius);
 		padding: var(--padding);
 		margin: var(--padding-small) var(--padding) 0 var(--padding);
-		width: calc(var(--column-width) - var(--padding) * 2);
+		width: calc(var(--flow-column-width) - var(--padding) * 2);
 		background-color: var(--this-background);
 		box-sizing: border-box;
 		height: calc(1em + var(--padding) * 2);
