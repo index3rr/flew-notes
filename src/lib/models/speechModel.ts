@@ -1,4 +1,5 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
+import { isCoarse } from './viewport';
 import { settings } from './settings';
 type Ready = { worker: Worker; model?: string; device?: string };
 export const speechModelState = writable<{
@@ -80,7 +81,7 @@ export function preloadSelectedSpeechModel() {
 		const next = Number(settings.data.transcriptModel.value);
 		if (next !== selected) {
 			selected = next;
-			void loadSpeechModel(next).catch(() => undefined);
+			if (!get(isCoarse)) void loadSpeechModel(next).catch(() => undefined);
 		}
 	});
 }

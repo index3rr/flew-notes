@@ -9,7 +9,16 @@
 	import CopyBox from './CopyBox.svelte';
 
 	function copyText(text: string) {
-		navigator.clipboard.writeText(text);
+		void navigator.clipboard.writeText(text).catch(() => undefined);
+	}
+
+	const canShare = typeof navigator.share === 'function';
+	async function shareLink(url: string) {
+		try {
+			await navigator.share({ title: 'Flew Notes', url });
+		} catch (error) {
+			if (!(error instanceof Error && error.name === 'AbortError')) copyText(url);
+		}
 	}
 
 	export let connection: Host | Guest;
@@ -35,6 +44,17 @@
 				}}
 			/>
 		</div>
+		{#if canShare}
+			<Button
+				icon="people"
+				text="share link"
+				palette="accent"
+				on:click={() => {
+					if (connection.tag === 'hostAwaitingGuestKey')
+						void shareLink(createJoinLink(connection.key));
+				}}
+			/>
+		{/if}
 		<div class="palette-accent">
 			<CopyBox content={createJoinLink(connection.key)} />
 		</div>
@@ -63,6 +83,17 @@
 				}}
 			/>
 		</div>
+		{#if canShare}
+			<Button
+				icon="people"
+				text="share link"
+				palette="accent-secondary"
+				on:click={() => {
+					if (connection.tag === 'guestAwaitingChannel')
+						void shareLink(createConfirmLink(connection.key));
+				}}
+			/>
+		{/if}
 		<div class="palette-accent-secondary">
 			<CopyBox content={createConfirmLink(connection.key)} />
 		</div>
@@ -86,7 +117,7 @@
 		align-items: center;
 		justify-content: space-between;
 		width: 100%;
-		height: 3rem;
+		min-height: 3rem;
 		box-sizing: border-box;
 	}
 	p {

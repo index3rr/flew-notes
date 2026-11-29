@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isCoarse } from '$lib/models/viewport';
 	import { onPanelDocument } from '$lib/models/panelDocuments';
 	import { readSpeechDropFile } from '$lib/models/speechDropFile';
 	import { trackFeatureUsed } from '$lib/models/telemetry';
@@ -47,6 +48,8 @@
 		at: number;
 	};
 	type Source = 'microphone' | 'tab';
+	const canCaptureTab = typeof navigator.mediaDevices?.getDisplayMedia === 'function';
+	let modelStarted = $speechModelState.status !== 'idle';
 
 	let entries: Entry[] = [];
 	let referenceInput: HTMLInputElement;
@@ -249,18 +252,22 @@
 		loading = true;
 		detected = false;
 		error = '';
-		status = 'Loading the speech model…';
+		status = 'Waiting for audio access…';
 		try {
-			const ready = await loadSpeechModel();
-			if (token !== generation) return;
-			worker = ready.worker;
-
+			// The capture picker and iOS audio context require the initiating tap.
+			context = new AudioContext();
+			void context.resume().catch(() => undefined);
 			const acquired = await captureStream(kind);
 			if (token !== generation) {
 				acquired.getTracks().forEach((track) => track.stop());
 				return;
 			}
 			stream = acquired;
+			modelStarted = true;
+			status = 'Loading the speech model…';
+			const ready = await loadSpeechModel();
+			if (token !== generation) return;
+			worker = ready.worker;
 			stream.getAudioTracks()[0]?.addEventListener('ended', () => {
 				if (token === generation && active) {
 					status = kind === 'tab' ? 'Tab audio stopped.' : 'Microphone disconnected.';
@@ -268,7 +275,7 @@
 				}
 			});
 			// Use the device's own rate; browsers refuse to connect a stream to a mismatched context.
-			context = new AudioContext();
+			if (!context) return;
 			await context.audioWorklet.addModule('/transcript-capture.js');
 			if (token !== generation) return;
 			const rate = context.sampleRate;
@@ -502,6 +509,11 @@
 		}}
 	/>
 	<PanelHeader name="Transcript" {detail} actions={panelActions} />
+	{#if $isCoarse && !modelStarted && !running}
+		<PanelStatus
+			>The first recording downloads a large speech model and may use extra memory.</PanelStatus
+		>
+	{/if}
 	<div class="panel-controls panel-leading">
 		{#if running || finishing}
 			<Button
@@ -513,13 +525,13 @@
 				on:click={finish}
 			/>
 		{:else}
-			{#if controls !== 1}<Button
+			{#if controls !== 1 || !canCaptureTab}<Button
 					icon="mic"
 					ariaLabel="Start transcription"
 					tooltip="transcribe the microphone on this device; audio never leaves it"
 					on:click={() => start('microphone')}
 				/>{/if}
-			{#if controls !== 0}<Button
+			{#if controls !== 0 && canCaptureTab}<Button
 					icon="screen"
 					ariaLabel="Transcribe tab audio"
 					tooltip="transcribe a tab or window, for online rounds"
