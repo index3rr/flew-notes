@@ -419,6 +419,15 @@
 		justify-content: center;
 		z-index: 999;
 	}
+	:global(body.mobile) .screen {
+		height: auto;
+		inset: 0 0 var(--keyboard-inset);
+		z-index: 1001;
+	}
+	:global(body.mobile) .popups {
+		height: 100%;
+		min-height: 0;
+	}
 	.popups {
 		width: 100%;
 		height: min-content;

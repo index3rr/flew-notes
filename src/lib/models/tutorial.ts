@@ -2,6 +2,7 @@ import { writable, get } from 'svelte/store';
 import { tutorialStep } from './store';
 import { settings } from './settings';
 import { trackOnboardingCompleted, trackTutorialFinished } from './telemetry';
+import { isMobile, mobileActivePanel, mobilePanelsOpen } from './viewport';
 import type { PanelId } from './panels';
 
 export const showTutorial = writable(false);
@@ -17,12 +18,16 @@ export function finishPanelTutorial(completed = false) {
 export function startPanelTutorial(panel: PanelId) {
 	finishTutorial();
 	const position = Number(settings.data[panel].value);
-	if (position === 0 || position >= 3) {
+	if (position === 0 || (!get(isMobile) && position >= 3)) {
 		settings.setValue(panel, position === 4 ? 2 : 1);
 		settings.saveToLocalStorage();
 	}
 	panelTutorialStep.set(0);
 	panelTutorial.set(panel);
+	if (get(isMobile)) {
+		mobileActivePanel.set(panel);
+		mobilePanelsOpen.set(true);
+	}
 }
 export function highlightPanelTutorial(node: HTMLElement, panel: PanelId) {
 	const unsubscribe = panelTutorial.subscribe((active) =>
@@ -47,7 +52,7 @@ let temporaryTabs: number | null = null;
 export function startTutorial() {
 	finishPanelTutorial();
 	const position = Number(settings.data.tabsPanel.value);
-	if (previousTabs === null && (position === 0 || position >= 3)) {
+	if (!get(isMobile) && previousTabs === null && (position === 0 || position >= 3)) {
 		previousTabs = position;
 		temporaryTabs = position === 4 ? 2 : 1;
 		settings.setValue('tabsPanel', temporaryTabs);

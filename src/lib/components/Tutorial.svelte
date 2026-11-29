@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isCoarse, isMobile } from '$lib/models/viewport';
 	import Walkthrough from './Walkthrough.svelte';
 	import { tutorialStep } from '$lib/models/store';
 	import { documentOpen } from '$lib/models/document';
@@ -39,13 +40,32 @@
 			text: 'There are a lot of really useful tooltips to tell you how this program works which you can see by hovering over names and buttons.'
 		}
 	];
+	const touchSteps: Record<number, { title?: string; text: string }> = {
+		1: {
+			text: 'Use the plus buttons in the tab strip to add pages. Tap the flow title to rename a page.'
+		},
+		2: {
+			text: 'Tap a cell to select it, then tap again to edit. Use the dock to add arguments or responses, and swipe across the flow to see other speeches.'
+		},
+		3: {
+			text: 'Press and hold a cell, then tap another to select the range. Use add response in the dock to reply to the selected arguments together.'
+		},
+		4: {
+			text: 'Use the close button beside the document name to return to your browser saves. Use the File menu to open or export a JSON copy.'
+		},
+		7: {
+			title: 'Open your panels',
+			text: 'Tap Panels in the dock to switch between your enabled tools. Change which tools appear in Settings.'
+		}
+	};
+
 	$: index = Math.max(0, Math.min($tutorialStep, steps.length - 1));
 </script>
 
 <Walkthrough
 	name="How to use Flew"
-	title={steps[index].title}
-	text={steps[index].text}
+	title={($isCoarse && touchSteps[index]?.title) || steps[index].title}
+	text={(($isCoarse || ($isMobile && index === 1)) && touchSteps[index]?.text) || steps[index].text}
 	{panel}
 	{index}
 	total={steps.length}

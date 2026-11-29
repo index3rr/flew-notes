@@ -193,6 +193,11 @@
 		opacity: 0;
 	}
 	@media (max-width: 800px) {
+		.above h2 {
+			width: auto;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
 		.above {
 			flex-direction: column;
 			align-items: flex-start;

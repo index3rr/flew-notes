@@ -171,6 +171,7 @@
 	$: if (!$mobileActivePanel || !enabledPanels.includes($mobileActivePanel))
 		$mobileActivePanel = enabledPanels[0] ?? null;
 	$: if (!$isMobile) $mobilePanelsOpen = false;
+	$: mobileGuide = $isMobile && Boolean($panelTutorial || ($showTutorial && $tutorialDocked));
 
 	function togglePanels() {
 		if ($mobilePanelsOpen) {
@@ -544,6 +545,8 @@
 	<div
 		class="grid"
 		class:mobile={$isMobile}
+		class:mobileGuide
+		class:sheetGuide={$isMobile && $mobilePanelsOpen && Boolean($panelTutorial)}
 		class:sheetOpen={$isMobile && $mobilePanelsOpen}
 		class:showPrelude={!$documentOpen}
 	>
@@ -556,7 +559,7 @@
 							{
 								icon: 'help',
 								ariaLabel: 'Help',
-								tutorialHighlight: 7,
+								tutorialHighlight: $isCoarse ? null : 7,
 								onclick: () => openPopup(Help, 'Help'),
 								tooltip: $isChangelogVersionCurrent ? 'help' : 'new updates',
 								notification: !$isChangelogVersionCurrent
@@ -705,9 +708,21 @@
 				</div>
 			</div>
 		{/if}
+		{#if mobileGuide}
+			<div class="tutorial-card mobile-tutorial" inert={$mobilePanelsOpen && !$panelTutorial}>
+				{#if $panelTutorial}<PanelGuide panel={$panelTutorial} />{:else}<Tutorial panel />{/if}
+			</div>
+		{/if}
+
 		{#if $isMobile}
 			<div class="mobile-dock" bind:this={dock} inert={$mobilePanelsOpen}>
-				<Button icon="tabs" ariaLabel="Open panels" tooltip="open panels" on:click={togglePanels} />
+				<Button
+					icon="tabs"
+					ariaLabel="Open panels"
+					tooltip="open panels"
+					tutorialHighlight={$isCoarse ? 7 : null}
+					on:click={togglePanels}
+				/>
 				{#if showMobileToolbar && $selectedFlowId && $nodes[$selectedFlowId]}
 					<div class="box-control">
 						<BoxControl flowId={$selectedFlowId} />
@@ -744,11 +759,11 @@
 			{/if}
 		{/if}
 
-		{#if hasRightPanels || ($showTutorial && $tutorialDocked) || $panelTutorial}
+		{#if hasRightPanels || (!$isMobile && (($showTutorial && $tutorialDocked) || $panelTutorial))}
 			<div class="right-sidebar">
-				{#if $panelTutorial}<div class="tutorial-card">
+				{#if !$isMobile && $panelTutorial}<div class="tutorial-card">
 						<PanelGuide panel={$panelTutorial} />
-					</div>{:else if $showTutorial && $tutorialDocked}<div class="tutorial-card">
+					</div>{:else if !$isMobile && $showTutorial && $tutorialDocked}<div class="tutorial-card">
 						<Tutorial panel />
 					</div>{/if}
 				<PanelContainer
@@ -1054,5 +1069,39 @@
 	.mobile.sheetOpen :global(.panel),
 	.mobile.sheetOpen .tutorial-card {
 		pointer-events: auto;
+	}
+	.grid.mobileGuide {
+		--mobile-guide-height: min(30dvh, 14em);
+		grid-template-areas: 'head' 'tabs' 'title' 'flow' 'tutorial' 'dock';
+		grid-template-rows: auto auto auto minmax(0, 1fr) var(--mobile-guide-height) auto;
+	}
+	.grid.mobileGuide.showPrelude {
+		grid-template-areas: 'head' 'prelude' 'tutorial' 'dock';
+		grid-template-rows: auto minmax(0, 1fr) var(--mobile-guide-height) auto;
+	}
+	.mobile-tutorial {
+		grid-area: tutorial;
+		min-height: 0;
+	}
+	.sheetGuide .mobile-tutorial {
+		position: fixed;
+		inset-inline: var(--safe-left) var(--safe-right);
+		bottom: calc(var(--safe-bottom) + var(--keyboard-inset));
+		height: var(--mobile-guide-height);
+		z-index: 22;
+	}
+	.mobile.sheetOpen.sheetGuide .sidebar > :global(.panel-container),
+	.mobile.sheetOpen.sheetGuide .right-sidebar {
+		bottom: calc(var(--safe-bottom) + var(--keyboard-inset) + var(--mobile-guide-height));
+	}
+	@media (max-height: 500px) and (pointer: coarse) {
+		.grid.mobile:not(.showPrelude) {
+			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+			grid-template-areas: 'head head' 'tabs title' 'flow flow' 'dock dock';
+			grid-template-rows: auto auto minmax(0, 1fr) auto;
+		}
+		.grid.mobileGuide:not(.showPrelude) {
+			grid-template-areas: 'head head' 'tabs title' 'flow tutorial' 'dock dock';
+		}
 	}
 </style>
