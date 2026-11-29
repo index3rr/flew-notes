@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { openPanelDocument } from '$lib/models/panelDocuments';
+	import { isMobile } from '$lib/models/viewport';
+	import { panelSide } from '$lib/models/panels';
 	import { trackFeatureUsed } from '$lib/models/telemetry';
 	import { panelDrop } from '$lib/models/panelDrop';
 
@@ -358,6 +361,16 @@
 		}
 	}
 
+	let destinations = { transcriptPanel: false, autoflowPanel: false };
+	onDestroy(
+		settings.subscribe(['transcriptPanel', 'autoflowPanel'], () => {
+			destinations = {
+				transcriptPanel: panelSide(Number(settings.data.transcriptPanel.value)) !== null,
+				autoflowPanel: panelSide(Number(settings.data.autoflowPanel.value)) !== null
+			};
+		})
+	);
+
 	$: canOpenInCardMirror = $cardMirror.state === 'connected' && $cardMirrorDocuments.supported;
 	function panelActions() {
 		return [
@@ -462,6 +475,23 @@
 					>
 						{file.name}
 						<svelte:fragment slot="actions">
+							{#if $isMobile && (docx || /\.txt$/i.test(file.name)) && destinations.transcriptPanel}
+								<Button
+									icon="mic"
+									tooltip="open in transcript"
+									on:click={() =>
+										openPanelDocument('transcriptPanel', { ...file, room: loadedRoomCode })}
+								/>
+							{/if}
+							{#if $isMobile && docx && destinations.autoflowPanel}
+								<Button
+									icon="checklist"
+									tooltip="open in autoflow"
+									on:click={() =>
+										openPanelDocument('autoflowPanel', { ...file, room: loadedRoomCode })}
+								/>
+							{/if}
+
 							<Button
 								icon="trash"
 								ariaLabel="Delete file"

@@ -1,4 +1,11 @@
 <script lang="ts">
+	import { isMobile, mobilePanelsOpen } from '$lib/models/viewport';
+	import { nodes, frozen } from '$lib/models/store';
+	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
+	import { currentArgument } from '$lib/models/argumentNavigation';
+	import { pasteCells } from '$lib/models/boxClipboard';
+	import { onPanelDocument } from '$lib/models/panelDocuments';
+	import { readSpeechDropFile } from '$lib/models/speechDropFile';
 	import { trackFeatureUsed } from '$lib/models/telemetry';
 	import { panelDrop } from '$lib/models/panelDrop';
 	import { selectItems } from '$lib/models/multiSelect';
@@ -8,8 +15,8 @@
 	import PanelRow from './PanelRow.svelte';
 	import Button from '../Button.svelte';
 	import { readSpeechDoc, shortenTag, type DocBlock } from '$lib/models/speechDoc';
-	import { droppedDocument, fileMime, pagesMime, readPageDrag } from '$lib/models/panelDrag';
-	import { newFlowId, newBoxId, type Nodes } from '$lib/models/node';
+	import { droppedDocument, fileMime, pagesMime } from '$lib/models/panelDrag';
+	import { newFlowId, newBoxId, serializeBoxSubtree, type Nodes } from '$lib/models/node';
 	import { getDebateStyleFlow } from '$lib/models/debateStyle';
 	import { importFlowPage } from '$lib/models/nodeDecorateAction';
 	import { documentOpen } from '$lib/models/document';
@@ -121,6 +128,20 @@
 		}
 		return tree;
 	}
+	$: target = currentArgument($nodes, $selectedFlowId, $focusId, $lastFocusIds);
+	function blockIndices(index: number) {
+		return selected.has(index) ? [...selected].sort((a, b) => a - b) : [index];
+	}
+	function insertBlock(index: number) {
+		if (!target) return;
+		const tree = source(blockIndices(index));
+		const cells = tree.root.children.flatMap((id) =>
+			tree[id]!.children.map((child) => serializeBoxSubtree(tree, child))
+		);
+		if (pasteCells(target.id, cells)) $mobilePanelsOpen = false;
+		else error = 'These cells do not fit here.';
+	}
+
 	function select(index: number, event: MouseEvent) {
 		const next = selectItems(
 			blocks.map((_, i) => i),
@@ -139,7 +160,7 @@
 	}
 
 	function drag(event: DragEvent, index: number) {
-		const indices = selected.has(index) ? [...selected].sort((a, b) => a - b) : [index];
+		const indices = blockIndices(index);
 		const tree = source(indices);
 		event.dataTransfer?.setData(
 			'text/plain',
@@ -170,11 +191,14 @@
 	async function drop(event: DragEvent) {
 		event.preventDefault();
 		event.stopPropagation();
+		await loadDocument((signal) => droppedDocument(event, signal));
+	}
+	async function loadDocument(read: (signal: AbortSignal) => ReturnType<typeof droppedDocument>) {
 		const token = begin();
 		busy = true;
 		error = '';
 		try {
-			const file = await droppedDocument(event, controller!.signal);
+			const file = await read(controller!.signal);
 			if (token === request && file) await load(file.name, file.blob, token);
 		} catch (cause) {
 			if (token === request) error = (cause as Error).message;
@@ -182,6 +206,14 @@
 			if (token === request) busy = false;
 		}
 	}
+	onDestroy(
+		onPanelDocument('autoflowPanel', (file) => {
+			void loadDocument(async (signal) => ({
+				name: file.name,
+				blob: await readSpeechDropFile(file, signal)
+			}));
+		})
+	);
 </script>
 
 <section
@@ -220,19 +252,25 @@
 					selected={selected.has(index)}
 					on:click={(event) => select(index, event)}
 					>{block.title}<span class="count"> · {block.tags.length}</span>
-					<svelte:fragment slot="actions"
-						><Button
+					<svelte:fragment slot="actions">
+						{#if $isMobile}
+							<Button
+								icon="addRight"
+								tooltip="insert into focused cell"
+								disabled={!target || $frozen}
+								on:click={() => insertBlock(index)}
+							/>
+						{/if}
+						<Button
 							icon="add"
 							tooltip="copy block to a new page"
-							disabled={!$documentOpen}
+							disabled={!$documentOpen || $frozen}
 							on:click={() => {
-								const tree = source(
-									selected.has(index) ? [...selected].sort((a, b) => a - b) : [index]
-								);
+								const tree = source(blockIndices(index));
 								for (const id of tree.root.children) importFlowPage(tree, id);
 							}}
-						/></svelte:fragment
-					>
+						/>
+					</svelte:fragment>
 				</PanelRow>
 				{#if expanded.has(index)}{#each block.tags as tag}<PanelStatus
 							>{shortenTag(tag)}</PanelStatus

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onPanelDocument } from '$lib/models/panelDocuments';
+	import { readSpeechDropFile } from '$lib/models/speechDropFile';
 	import { trackFeatureUsed } from '$lib/models/telemetry';
 	import { loadSpeechModel, releaseSpeechModel, speechModelState } from '$lib/models/speechModel';
 	const errorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
@@ -397,6 +399,9 @@
 	async function drop(event: DragEvent) {
 		event.preventDefault();
 		event.stopPropagation();
+		await loadDocument((signal) => droppedDocument(event, signal));
+	}
+	async function loadDocument(read: (signal: AbortSignal) => ReturnType<typeof droppedDocument>) {
 		if (active || loading || finishing) return;
 		cancelDocument();
 		const request = documentRequest;
@@ -404,7 +409,7 @@
 		documentController = controller;
 		error = '';
 		try {
-			const file = await droppedDocument(event, controller.signal);
+			const file = await read(controller.signal);
 			if (!file) return;
 			const text = await documentText(file.name, file.blob);
 			if (request !== documentRequest || controller.signal.aborted) return;
@@ -416,6 +421,16 @@
 			if (request === documentRequest && !controller.signal.aborted) error = errorMessage(cause);
 		}
 	}
+
+	onDestroy(
+		onPanelDocument('transcriptPanel', (file) => {
+			void loadDocument(async (signal) => ({
+				name: file.name,
+				blob: await readSpeechDropFile(file, signal),
+				source: file
+			}));
+		})
+	);
 
 	$: running = active || loading;
 	$: visibleEntries = entries

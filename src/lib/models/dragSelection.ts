@@ -1,4 +1,4 @@
-import { get } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { frozen, nodes } from './store';
 import { settings } from './settings';
 import { focusId, selectedFlowId } from './focus';
@@ -11,6 +11,13 @@ import {
 	selectedBoxIds,
 	selectionAnchorId
 } from './selection';
+
+export const touchSelecting = writable(false);
+export function finishTouchSelection() {
+	touchSelecting.set(false);
+	pointerSelectionHeld = false;
+	clearSelection();
+}
 
 let selectingWithPointer = false;
 let pointerSelectionHeld = false;
@@ -56,6 +63,37 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 	let lastTime = 0;
 	let suppressClick = false;
 	let touchClick = false;
+	let touchPress: { pointerId: number; x: number; y: number; timer: number } | null = null;
+
+	function cancelPress() {
+		if (!touchPress) return;
+		clearTimeout(touchPress.timer);
+		touchPress = null;
+	}
+	function movePress(event: PointerEvent) {
+		if (
+			touchPress?.pointerId === event.pointerId &&
+			Math.hypot(touchPress.x - event.clientX, touchPress.y - event.clientY) > 8
+		) {
+			cancelPress();
+			touchClick = false;
+		}
+	}
+	function endPress(event: PointerEvent) {
+		if (touchPress?.pointerId === event.pointerId) cancelPress();
+		if (event.type === 'pointercancel') touchClick = false;
+	}
+	function resetTouch() {
+		cancelPress();
+		touchClick = false;
+		if (get(touchSelecting)) finishTouchSelection();
+	}
+	function escapeTouch(event: KeyboardEvent) {
+		if (event.key === 'Escape') resetTouch();
+	}
+	function touchContextMenu(event: MouseEvent) {
+		if (touchClick || get(touchSelecting)) event.preventDefault();
+	}
 	const horizontal = container.closest<HTMLElement>('.flow');
 
 	function cellAt(target: Element | null): BoxId | null {
@@ -207,10 +245,26 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 		const origin = cellAt(target);
 		touchClick = false;
 		if (event.pointerType === 'touch') {
-			if (origin && settings.data.clickToSelectBoxes.value && get(editingBoxId) !== origin) {
-				event.preventDefault();
-				touchClick = true;
-			}
+			cancelPress();
+			if (!event.isPrimary || !origin) return;
+			const selecting = get(touchSelecting);
+			const editingText =
+				target instanceof HTMLTextAreaElement &&
+				target === document.activeElement &&
+				!target.readOnly;
+			if (editingText && !selecting) return;
+			touchClick = selecting || Boolean(settings.data.clickToSelectBoxes.value);
+			if (touchClick) event.preventDefault();
+			touchPress = {
+				pointerId: event.pointerId,
+				x: event.clientX,
+				y: event.clientY,
+				timer: window.setTimeout(() => {
+					touchClick = true;
+					touchSelecting.set(true);
+					selectTouch(origin, true);
+				}, 500)
+			};
 			return;
 		}
 		if (
@@ -301,6 +355,16 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 		if (event.target === container && event.pointerId === gesture?.pointerId) finish();
 	}
 
+	function selectTouch(id: BoxId, start = false) {
+		editingBoxId.set(null);
+		(document.activeElement as HTMLElement | null)?.blur();
+		pointerSelectionHeld = true;
+		const anchor = start || !get(touchSelecting) ? id : get(selectionAnchorId) ?? id;
+		selectionAnchorId.set(anchor);
+		selectedBoxIds.set(new Set(anchor === id ? [id] : renderedBoxRange(anchor, id)));
+		focusId.set(id);
+	}
+
 	function click(event: MouseEvent) {
 		if (touchClick) {
 			touchClick = false;
@@ -313,6 +377,7 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 			const textarea = target.closest('[data-box-id]')?.querySelector('textarea');
 			const cell = get(nodes)[id];
 			if (
+				!get(touchSelecting) &&
 				textarea &&
 				selected.size === 1 &&
 				selected.has(id) &&
@@ -326,12 +391,7 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 				textarea.focus({ preventScroll: true });
 				return;
 			}
-			editingBoxId.set(null);
-			(document.activeElement as HTMLElement | null)?.blur();
-			pointerSelectionHeld = true;
-			selectionAnchorId.set(id);
-			selectedBoxIds.set(new Set([id]));
-			focusId.set(id);
+			selectTouch(id);
 			return;
 		}
 		if (!suppressClick) {
@@ -410,12 +470,25 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 	});
 	const unsubscribeSettings = settings.subscribe(['any'], scheduleCorners);
 	window.addEventListener('resize', scheduleCorners);
+	window.addEventListener('pointermove', movePress, true);
+	window.addEventListener('pointerup', endPress, true);
+	window.addEventListener('pointercancel', endPress, true);
+	window.addEventListener('blur', resetTouch);
+	window.addEventListener('keydown', escapeTouch, true);
+	container.addEventListener('contextmenu', touchContextMenu);
 	container.addEventListener('pointerdown', start);
 	container.addEventListener('lostpointercapture', lostCapture);
 	container.addEventListener('click', click, true);
 	return {
 		destroy() {
 			finish();
+			resetTouch();
+			window.removeEventListener('pointermove', movePress, true);
+			window.removeEventListener('pointerup', endPress, true);
+			window.removeEventListener('pointercancel', endPress, true);
+			window.removeEventListener('blur', resetTouch);
+			window.removeEventListener('keydown', escapeTouch, true);
+			container.removeEventListener('contextmenu', touchContextMenu);
 			unsubscribe();
 			unsubscribeSettings();
 			resize.disconnect();

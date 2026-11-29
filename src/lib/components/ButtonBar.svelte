@@ -5,7 +5,7 @@
 	import { hiddenButtons as hiddenButtonsTransition } from '$lib/models/transition';
 
 	export let buttons: ComponentProps<Button>[];
-	export let showCount: number = buttons.length;
+	export let showCount = Infinity;
 
 	export let resize = false;
 	export let wrap = false;

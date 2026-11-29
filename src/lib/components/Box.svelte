@@ -12,6 +12,7 @@
 		focusSibling as focusNextSibling,
 		navigateBox
 	} from '$lib/models/boxNavigation';
+	import { pasteCells } from '$lib/models/boxClipboard';
 	import { readEvidenceTransfer, copyBoxes } from '$lib/integrations/cardmirror/clipboard';
 	import { validSerializedBoxes } from '$lib/models/node';
 	import Text from './Text.svelte';
@@ -46,7 +47,6 @@
 		deleteBox,
 		newUpdateAction,
 		toggleBoxFormat,
-		buildPasteActions,
 		newDeleteAction
 	} from '$lib/models/nodeDecorateAction';
 	import { doActionBundle } from '$lib/models/nodeAction';
@@ -57,6 +57,7 @@
 	import {
 		isSelectingWithPointer,
 		releasePointerSelection,
+		touchSelecting,
 		renderedBoxRange
 	} from '$lib/models/dragSelection';
 	import Tooltip from './Tooltip.svelte';
@@ -222,6 +223,7 @@
 				const textareaEl = element?.querySelector<HTMLTextAreaElement>('.content textarea');
 				if (
 					textareaEl &&
+					!$touchSelecting &&
 					(!$isCoarse || !settings.data.clickToSelectBoxes.value || $editingBoxId)
 				) {
 					if ($isCoarse && settings.data.clickToSelectBoxes.value) $editingBoxId = id as BoxId;
@@ -738,39 +740,7 @@
 		e.preventDefault();
 
 		const boxId = checkIdBox($nodes, id);
-		if (boxId == null) return;
-
-		resolvePendingAction($nodes);
-
-		const flowId = getParentFlowId($nodes, boxId).unwrap();
-
-		if ((content?.length ?? 0) === 0 && !box?.isExtension) {
-			const deleteActions = newDeleteAction($nodes, boxId);
-			const { actions: addActions, firstId } = buildPasteActions(
-				node.parent as BoxId | FlowId,
-				flowId,
-				data.boxes,
-				index()
-			);
-			doActionBundle([...deleteActions, ...addActions], flowId);
-			if (firstId) {
-				$focusId = firstId;
-				history.setPrevAfterFocus($focusId);
-			}
-		} else {
-			let startIndex = 0;
-			if (node.children[0] && $nodes[node.children[0]]?.value.isExtension) {
-				startIndex = 1;
-			}
-
-			const { actions, firstId } = buildPasteActions(boxId, flowId, data.boxes, startIndex);
-			doActionBundle(actions, flowId);
-
-			if (firstId) {
-				$focusId = firstId;
-				history.setPrevAfterFocus($focusId);
-			}
-		}
+		if (boxId) pasteCells(boxId, data.boxes);
 	}
 
 	let editAlreadyPending = false;

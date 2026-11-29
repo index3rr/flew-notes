@@ -9,7 +9,7 @@
 	import { settings } from '$lib/models/settings';
 	import { history } from '$lib/models/history';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
-	import { nodes, pendingAction } from '$lib/models/store';
+	import { frozen, nodes, pendingAction } from '$lib/models/store';
 	import {
 		addNewBox,
 		addGroupReply,
@@ -24,7 +24,12 @@
 		clearSelection,
 		consumeAnchorCapture
 	} from '$lib/models/selection';
-	import { releasePointerSelection } from '$lib/models/dragSelection';
+	import { cutCellsToClipboard, cellClipboard, pasteCells } from '$lib/models/boxClipboard';
+	import {
+		finishTouchSelection,
+		releasePointerSelection,
+		touchSelecting
+	} from '$lib/models/dragSelection';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import { folded } from '$lib/models/fold';
 	import { groupReplyParents } from '$lib/models/groupReply';
@@ -122,7 +127,8 @@
 	function focusGroupReply(reply: BoxId | null | undefined, parent: BoxId) {
 		if (!reply || !$nodes[reply]) return;
 		consumeAnchorCapture();
-		clearSelection();
+		if ($touchSelecting) finishTouchSelection();
+		else clearSelection();
 		$folded.delete(parent);
 		$folded = $folded;
 		$focusId = reply;
@@ -383,13 +389,47 @@
 			}
 		}
 	}
+	$: touchButtons = $isCoarse
+		? ([
+				...($touchSelecting
+					? [
+							{
+								icon: 'check',
+								tooltip: 'done selecting',
+								onclick: finishTouchSelection
+							}
+					  ]
+					: []),
+				{
+					icon: 'cross',
+					tooltip: 'cut cells',
+					disabled: !targetId || $frozen || Boolean(targetBox()?.value.isExtension),
+					onclick: () => {
+						if (!targetId) return;
+						cutCellsToClipboard(targetId);
+						if ($touchSelecting) finishTouchSelection();
+					}
+				},
+				{
+					icon: 'copy',
+					tooltip: 'paste cells',
+					disabled: !targetId || $frozen || !$cellClipboard.length,
+					onclick: () => {
+						if (!targetId) return;
+						if ($touchSelecting) finishTouchSelection();
+						pasteCells(targetId, $cellClipboard);
+					}
+				}
+		  ] satisfies ComponentProps<Button>[])
+		: [];
+
 	$: buttonGroups, buttonGroupsShow, $isCoarse, updateButtonLists();
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <!-- this isn't an actual interaction, its just preventing blur -->
 <div class="top" on:mousedown={preventBlur}>
-	<ButtonBar buttons={showButtons} />
+	<ButtonBar buttons={[...showButtons, ...touchButtons]} />
 </div>
 
 <style>
