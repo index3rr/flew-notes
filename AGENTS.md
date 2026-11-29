@@ -8,7 +8,7 @@ Flew Notes is a browser app for flowing (note-taking) in competitive debate. Deb
 
 - Live: https://flew-notes.netlify.app/ (Netlify, `netlify.toml`, Node 24)
 - Source: https://github.com/index3rr/flew-notes, a fork of [debate-flow](https://github.com/Ashwagandhae/debate-flow)
-- Current release on this branch: `2.0.0` (cache `flew-notes-v2.0.0-r7`). It includes `main` through 1.4.0 (1.3.1's sharing and autosave rewrite, grouped replies, drag selection, Extemp).
+- Current release on this branch: `2.0.0` (cache `flew-notes-v2.0.0-r8`). It includes `main` through 1.4.0 (1.3.1's sharing and autosave rewrite, grouped replies, drag selection, Extemp).
 
 ### Terminology
 
@@ -29,7 +29,7 @@ Flew Notes is a browser app for flowing (note-taking) in competitive debate. Deb
 - **Results**: `ts-results` (`Option`, `Some`, `None`) for node lookups.
 - **Libraries**: anime.js (landing-page scenes only), exceljs (XLSX export), posthog-js (telemetry), pako (QR DEFLATE), qrcode and qr-scanner (QR sharing), `@huggingface/transformers` (local Whisper transcription, worker only), mammoth (SpeechDrop DOCX text, and speech-document headings read as text, never rendered).
 - **Unused dependencies**: `@urql/svelte` and `graphql` are in `package.json` but not imported anywhere. Don't build on them.
-- **Testing**: Playwright E2E in Chromium, Firefox, and WebKit against `npm run build && npm run preview` (port 4173).
+- **Testing**: Playwright E2E in Chromium, Firefox, and WebKit, with three touch-device projects, against `npm run build && npm run preview` (port 4173).
 - **Lint/format**: ESLint + Prettier 2 with `prettier-plugin-svelte`.
 
 ## Commands
@@ -193,7 +193,6 @@ Cookieless PostHog with memory persistence, no person profiles, IP enrichment, a
 
 Use the data for home→app→document activation, onboarding completion/skip rates, completed workflows vs attempts, actual tool usage, and errors by release/browser. Cookieless/memory operation does not promise durable cross-device or long-term user identity. `tests/telemetry.spec.ts` verifies gating, batching, outbound filtering, error redaction and opt-out.
 
-
 ### Service worker (`static/sw.js`)
 
 Precaches `/`, `/favicon.png`, `/manifest.json`. Navigations and same-origin assets are **network-first** with a cache fallback (the cache exists only for offline use). Cross-origin requests (PostHog, TURN, Hugging Face model files) are network-only. `/api/speechdrop/*` responses are same-origin and `no-store`. Activation deletes every cache except `CACHE_NAME`. Registered only when `!dev`.
@@ -262,6 +261,16 @@ Build panels from the primitives in `components/panels/`, not from hand-styled e
 - **SpeechDrop**: the room code syncs between partners. `src/routes/api/speechdrop/[roomId]` and `[roomId]/[fileIndex]` are SvelteKit server routes (`prerender = false`, deployed as Netlify functions). They validate the room id, fetch speechdrop.net with an 8 s timeout and no redirects, cap the list at 100 files and downloads at 50 MB, and return `no-store`. DOCX text extraction uses mammoth's raw-text API. Each file row can download or delete; drag files into Transcript, Autoflow or CardMirror. Upload files is in the shared panel menu; local files can also be dropped onto a connected room. Completed downloads do not leave a status message.
 - **Flowing a speech document** (`models/speechDoc.ts`, `DocImport` popup, `importSpeechDoc`): mammoth converts the DOCX with Verbatim's style names mapped to h1–h4, and `blocksFromHtml` reads that HTML as text with a regex (it is never rendered or parsed into the DOM). Blocks are the deepest heading level above the tags (usually h3), tags are h4. Each block is matched to a page by its words (filler like "AT", "DA", "2AC" ignored), falling back to its pocket/hat, or becomes a new page using the template where the speech comes earliest. Tags land in the speech column (from the file name, the timer, or the inferred next speech) under a spacer chain, optionally shortened to the claim before the first dash. The whole import is one undo step owned by `root`.
 - **CardMirror**: pairs with the CardMirror desktop app over a direct WebRTC connection using connection and confirmation links (with copy-paste key fallback) (`src/lib/integrations/cardmirror/`, `models/cardMirror.ts`). Incoming cards are inserted with `insertionActions`/`columnInsertionActions` as single undo steps and keep provenance for "Jump to source". User workflow, commands, and limits are documented in `integrations/cardmirror/README.md`. The companion plugin (`integrations/cardmirror/plugin.ts`) and `protocol.ts` are versioned together; don't change one without the other, and leave the plugin alone unless the task is about it.
+
+## Mobile
+
+- `viewport.ts` exposes `isMobile` (800 px wide or less, or a coarse pointer at 500 px high or less), `isCoarse`, `canHover`, and `keyboardInset`. The layout mirrors the first two into `body.mobile` and `body.coarse`. Keep the touch rules tied to pointer capabilities when possible so a small mouse-driven window still supports keyboard and pointer workflows.
+- The mobile grid puts the document header and `MobileTabStrip` above the flow and the `BoxControl` dock below it. It uses native horizontal scrolling and proximity snapping for speech columns. The flow keeps its own vertical scroll, with headers visible, and scrolls the focused cell into view.
+- Read `--safe-top`, `--safe-right`, `--safe-bottom`, and `--safe-left` on the shell and popup edges. `--keyboard-inset` comes from the visual viewport and lifts the mobile grid and popup above the iOS keyboard. Android also gets `interactive-widget=resizes-content` from the viewport meta tag. Keep pinch zoom enabled.
+- `mobilePanelsOpen` and `mobileActivePanel` control the shared sheet. Both `PanelContainer` instances keep their enabled panels mounted. Placement still controls the desktop layout and which panels are enabled. The top bar shows the speech clock while in use.
+- First-run setup enables click-to-select on coarse pointers. A tap selects a cell, and a second tap edits it. A long press starts range selection, a second cell extends the range, and the dock can end it or create a group reply. Moving subtrees uses the dock's cut and paste. Arrow keys and the dock share `boxNavigation.ts`.
+- The settings bridge writes sizing tokens inline. Read `--flow-column-width` inside the flow because it is constrained by the mobile scroller. The bridge clamps the effective `--button-size` to 44 px on coarse pointers without changing the saved preference. Keep visual hover feedback conditional on hover support.
+- `tests/mobile.spec.ts` runs in `mobile-chrome` (Pixel 7), `mobile-safari` (iPhone 14), and `mobile-landscape` (844×390 WebKit). `.playwright-local.config.ts` maps these projects to the installed Nix browser binaries. The three desktop projects retain the desktop specs and live scanner coverage.
 
 ## Design System
 
@@ -400,7 +409,8 @@ Run `npm run dev` and check the change:
 - `tests/selection.spec.ts`: drag ranges, native text selection, copy/cut, grouping, edge scrolling, and gesture cleanup.
 - `tests/groupReply.spec.ts`: group reply selection, keyboard/toolbar creation, undo, persistence, peer sync, themed connections, and the Extemp preset.
 - `tests/persistancy.spec.ts`: autosave, browser saves, flow library, import/export.
-- `tests/panels.spec.ts`: placement, collapsing, placeholders, panel cards, library import/drag, transcript (fake microphone and worker), timer auto-advance, starred notes.
+- `tests/panels.spec.ts`: placement, collapsing, placeholders, panel cards, library import/drag, transcript (fake microphone and worker), timer auto-advance, starred notes, and moving a mounted panel into the narrow sheet.
+- `tests/mobile.spec.ts`: touch editing, keyboard inset, navigation, selection, popup layout, autosave on background, panel state, and tap alternatives to file and page drags.
 - `tests/roundTools.spec.ts`: unit tests (no browser) for Coverage, speech-document parsing and import actions, transcript cleanup, and the pause segmenter.
 - `tests/shortcuts.spec.ts`: tooltip shortcuts match the real handlers; Help lists them.
 - `tests/collaboration.spec.ts`, `tests/share.spec.ts`: multi-peer sync, partner messages, and QR handshakes.
@@ -413,7 +423,7 @@ Add or extend a spec whenever you change behavior in the models. Sharing, persis
 
 | Area          | Components                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App shell     | `app/+page.svelte`, `Title` (flow name + delete), `BoxControl` (toolbar: undo/redo, add, extension, star/cross/bold, save), `Tab`, `AddTab`, `SortableList` (drag-reorder tabs; ignores `application/x-flew-page` drops), `DownloadUpload`                                                                                                                                                                            |
+| App shell     | `app/+page.svelte`, `Title` (flow name + delete), `BoxControl` (toolbar and mobile editing dock), `Tab`, `AddTab`, `SortableList` (drag-reorder tabs; ignores `application/x-flew-page` drops), `DownloadUpload`, `MobileTabStrip`, `MobileSpeechClock`                                                                                                                                                               |
 | Panels        | `PanelContainer`, `panels/TabsPanel`, `TimersPanel`, `NotesPanel` (`SideDoc`), `CoveragePanel`, `StarredPanel`, `LibraryPanel` + `LibraryPanelRow` (compact `FlowCard`), `TranscriptPanel`, `CollaborationPanel`, `SpeechDropPanel` (+ `DocImport` popup), `CardMirrorPanel`; primitives `PanelHeader`, `PanelRow`, `PanelStatus`, `PanelField`, `PanelPlaceholder`; global `PartnerNotifications` and `ArgumentLink` |
 | Flow grid     | `Flow` (columns, headers, sets `invert`/`columnCount` context), `Header` (column name + visible "+"), `Box` (recursive cell, keyboard navigation), `GroupReplyLines` (group response curves), `Fold`                                                                                                                                                                                                                  |
 | Start screen  | `Prelude` → `SavedFlows` → `SavedFlow`, `FlowLibrary`, `FlowCard`; `FlowLibrarySetup`; main and panel tutorials share `Walkthrough`                                                                                                                                                                                                                                                                                   |

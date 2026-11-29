@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flew-notes-v2.0.0-r7'; // you MUST change package.json AND version.ts when you change version
+const CACHE_NAME = 'flew-notes-v2.0.0-r8'; // you MUST change package.json AND version.ts when you change version
 const PRECACHE = ['/', '/favicon.svg', '/favicon.png', '/manifest.json'];
 
 self.addEventListener('install', (event) => {

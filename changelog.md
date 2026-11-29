@@ -4,6 +4,8 @@
 
 # 2.0.0 — Features added since main
 
+- Flew fits on phones now. The flow gets the screen, panels have their own sheet, and you can build, group, cut, and paste arguments with the dock. SpeechDrop can open docs in other panels by tap.
+
 - Round layouts in Settings starts with Flowing, Prep, and Review presets. Save, rename, update, and delete named layouts with their own panel positions, sidebar widths, panel names and toolbar groups.
 - Opening the next round resets the timers, Transcript, and SpeechDrop room. Closing and reopening the same browser save keeps its tools available for review.
 - Drops preserve existing responses on blank cells. Typing a Transcript reference supersedes pending imports, and loading the next reference preserves earlier transcript classifications.
