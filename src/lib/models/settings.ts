@@ -817,6 +817,12 @@ export const settings: Settings = new Settings({
 		auto: true,
 		type: 'toggle'
 	},
+	showNavigationButtons: {
+		name: 'Touch navigation buttons',
+		value: true,
+		auto: true,
+		type: 'toggle'
+	},
 	showFlowLibraryBar: {
 		name: 'Show flow library top bar',
 		value: true,
@@ -1275,6 +1281,7 @@ export const settingsGroups: SettingsGroup[] = [
 		name: 'Controls',
 		settings: [
 			'clickToSelectBoxes',
+			'showNavigationButtons',
 			'consistentEnterBehaviour',
 			'tabReturnsToParent',
 			'shiftArrowThroughCells'

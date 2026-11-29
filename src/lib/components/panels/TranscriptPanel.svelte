@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { isCoarse } from '$lib/models/viewport';
+	import { onPanelDocument } from '$lib/models/panelDocuments';
+	import { readSpeechDropFile } from '$lib/models/speechDropFile';
 	import { trackFeatureUsed } from '$lib/models/telemetry';
 	import { loadSpeechModel, releaseSpeechModel, speechModelState } from '$lib/models/speechModel';
 	const errorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
@@ -45,6 +48,8 @@
 		at: number;
 	};
 	type Source = 'microphone' | 'tab';
+	const canCaptureTab = typeof navigator.mediaDevices?.getDisplayMedia === 'function';
+	let modelStarted = $speechModelState.status !== 'idle';
 
 	let entries: Entry[] = [];
 	let referenceInput: HTMLInputElement;
@@ -247,18 +252,22 @@
 		loading = true;
 		detected = false;
 		error = '';
-		status = 'Loading the speech model…';
+		status = 'Waiting for audio access…';
 		try {
-			const ready = await loadSpeechModel();
-			if (token !== generation) return;
-			worker = ready.worker;
-
+			// The capture picker and iOS audio context require the initiating tap.
+			context = new AudioContext();
+			void context.resume().catch(() => undefined);
 			const acquired = await captureStream(kind);
 			if (token !== generation) {
 				acquired.getTracks().forEach((track) => track.stop());
 				return;
 			}
 			stream = acquired;
+			modelStarted = true;
+			status = 'Loading the speech model…';
+			const ready = await loadSpeechModel();
+			if (token !== generation) return;
+			worker = ready.worker;
 			stream.getAudioTracks()[0]?.addEventListener('ended', () => {
 				if (token === generation && active) {
 					status = kind === 'tab' ? 'Tab audio stopped.' : 'Microphone disconnected.';
@@ -266,7 +275,7 @@
 				}
 			});
 			// Use the device's own rate; browsers refuse to connect a stream to a mismatched context.
-			context = new AudioContext();
+			if (!context) return;
 			await context.audioWorklet.addModule('/transcript-capture.js');
 			if (token !== generation) return;
 			const rate = context.sampleRate;
@@ -397,6 +406,9 @@
 	async function drop(event: DragEvent) {
 		event.preventDefault();
 		event.stopPropagation();
+		await loadDocument((signal) => droppedDocument(event, signal));
+	}
+	async function loadDocument(read: (signal: AbortSignal) => ReturnType<typeof droppedDocument>) {
 		if (active || loading || finishing) return;
 		cancelDocument();
 		const request = documentRequest;
@@ -404,7 +416,7 @@
 		documentController = controller;
 		error = '';
 		try {
-			const file = await droppedDocument(event, controller.signal);
+			const file = await read(controller.signal);
 			if (!file) return;
 			const text = await documentText(file.name, file.blob);
 			if (request !== documentRequest || controller.signal.aborted) return;
@@ -416,6 +428,16 @@
 			if (request === documentRequest && !controller.signal.aborted) error = errorMessage(cause);
 		}
 	}
+
+	onDestroy(
+		onPanelDocument('transcriptPanel', (file) => {
+			void loadDocument(async (signal) => ({
+				name: file.name,
+				blob: await readSpeechDropFile(file, signal),
+				source: file
+			}));
+		})
+	);
 
 	$: running = active || loading;
 	$: visibleEntries = entries
@@ -487,6 +509,11 @@
 		}}
 	/>
 	<PanelHeader name="Transcript" {detail} actions={panelActions} />
+	{#if $isCoarse && !modelStarted && !running}
+		<PanelStatus
+			>The first recording downloads a large speech model and may use extra memory.</PanelStatus
+		>
+	{/if}
 	<div class="panel-controls panel-leading">
 		{#if running || finishing}
 			<Button
@@ -498,13 +525,13 @@
 				on:click={finish}
 			/>
 		{:else}
-			{#if controls !== 1}<Button
+			{#if controls !== 1 || !canCaptureTab}<Button
 					icon="mic"
 					ariaLabel="Start transcription"
 					tooltip="transcribe the microphone on this device; audio never leaves it"
 					on:click={() => start('microphone')}
 				/>{/if}
-			{#if controls !== 0}<Button
+			{#if controls !== 0 && canCaptureTab}<Button
 					icon="screen"
 					ariaLabel="Transcribe tab audio"
 					tooltip="transcribe a tab or window, for online rounds"
@@ -623,16 +650,22 @@
 		background: var(--background-active);
 		margin-block: var(--padding-small);
 	}
-	.entry:hover {
-		background: var(--background-indent);
+	@media (hover: hover) {
+		.entry:hover {
+			background: var(--background-indent);
+		}
 	}
 	.entry :global(button.top) {
 		opacity: 0;
 		transition: opacity var(--transition-speed), background var(--transition-speed);
 	}
-	.entry:hover :global(button.top),
 	.entry :global(button.top:focus-visible) {
 		opacity: 1;
+	}
+	@media (hover: hover) {
+		.entry:hover :global(button.top) {
+			opacity: 1;
+		}
 	}
 	.text {
 		flex: 1;
@@ -646,5 +679,10 @@
 		display: flex;
 		justify-content: flex-end;
 		flex-shrink: 0;
+	}
+	@media (hover: none) {
+		.entry :global(button.top) {
+			opacity: 1;
+		}
 	}
 </style>

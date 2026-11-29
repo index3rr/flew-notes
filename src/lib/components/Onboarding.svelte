@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isCoarse } from '$lib/models/viewport';
 	import { onDestroy } from 'svelte';
 	import Button from './Button.svelte';
 	import Setting from './Setting.svelte';
@@ -7,6 +8,7 @@
 	import { panelHelp } from '$lib/models/panelHelp';
 	import { flushSettingChanges } from '$lib/models/telemetry';
 	export let closePopup: () => void;
+	if ($setupPending && $isCoarse) settings.setValue('clickToSelectBoxes', true);
 	if (settings.data.colorTheme.value === 0)
 		settings.setValue('colorTheme', matchMedia('(prefers-color-scheme: dark)').matches ? 2 : 1);
 	let error = '';
@@ -152,6 +154,7 @@
 	.onboarding {
 		width: min(calc(100vw - var(--padding-big)), 38em);
 		max-height: calc(100vh - var(--padding-big));
+		max-height: calc(100dvh - var(--padding-big));
 		padding: calc(var(--button-size) + var(--padding-big)) var(--padding) var(--padding);
 		overflow: auto;
 		box-sizing: border-box;

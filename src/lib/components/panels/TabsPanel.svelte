@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { selectItems } from '$lib/models/multiSelect';
+	import { isMobile } from '$lib/models/viewport';
 	import { deleteFlows } from '$lib/models/nodeDecorateAction';
 	import { focusId } from '$lib/models/focus';
 	import PanelHeader from './PanelHeader.svelte';
@@ -36,6 +37,14 @@
 		anchor = next.anchor;
 		if (!event.shiftKey && !event.ctrlKey && !event.metaKey) clickTab(id);
 	}
+	function movePage(direction: number) {
+		if (!selectedFlowId) return;
+		const from = $nodes.root.children.indexOf(selectedFlowId);
+		const to = from + direction;
+		if (from >= 0 && to >= 0 && to < $nodes.root.children.length)
+			handleSort({ detail: { from, to: direction < 0 ? to - 1 : to } });
+	}
+
 	function removePages() {
 		if ($frozen || !selectedPages.size) return;
 		const ids = [...selectedPages];
@@ -76,7 +85,27 @@
 					selectedPages = new Set($nodes.root.children);
 				}
 			},
-			{ label: 'Delete selected pages', disabled: $frozen || !selectedPages.size, run: removePages }
+			{
+				label: 'Delete selected pages',
+				disabled: $frozen || !selectedPages.size,
+				run: removePages
+			},
+			...($isMobile && selectedFlowId
+				? [
+						{
+							label: 'Move page up',
+							disabled: $frozen || $nodes.root.children.indexOf(selectedFlowId) <= 0,
+							run: () => movePage(-1)
+						},
+						{
+							label: 'Move page down',
+							disabled:
+								$frozen ||
+								$nodes.root.children.indexOf(selectedFlowId) >= $nodes.root.children.length - 1,
+							run: () => movePage(1)
+						}
+				  ]
+				: [])
 		]}
 	/>
 	<div class="tabScroll">

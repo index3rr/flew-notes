@@ -57,11 +57,15 @@
 	.content:disabled {
 		color: var(--this-text-weak);
 	}
-	.content:hover {
-		background: var(--this-background-indent);
+	@media (hover: hover) {
+		.content:hover {
+			background: var(--this-background-indent);
+		}
 	}
-	.content:disabled:hover {
-		background: none;
+	@media (hover: hover) {
+		.content:disabled:hover {
+			background: none;
+		}
 	}
 	.content:active,
 	.content.selected {
@@ -71,5 +75,16 @@
 	.actions {
 		display: flex;
 		flex-shrink: 0;
+	}
+	:global(body.coarse) .panel-row {
+		flex-wrap: wrap;
+	}
+	:global(body.coarse) .content {
+		min-width: min(100%, var(--button-size));
+	}
+	:global(body.coarse) .actions {
+		flex-shrink: 1;
+		flex-wrap: wrap;
+		max-width: 100%;
 	}
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isMobile, mobileActivePanel } from '$lib/models/viewport';
 	import { highlightPanelTutorial } from '$lib/models/tutorial';
 	import { fileMime, boxesMime, pagesMime } from '$lib/models/panelDrag';
 	import { settings } from '$lib/models/settings';
@@ -51,7 +52,9 @@
 	$: activePanels = panelIds.filter((id) => panelSide(panelValues[id]) === side);
 	$: collapsedPanels = activePanels.filter((id) => panelValues[id] >= 3);
 	$: if (expanded && !collapsedPanels.includes(expanded)) expanded = null;
-	$: visiblePanelIds = activePanels.filter((id) => panelValues[id] < 3 || expanded === id);
+	$: visiblePanelIds = activePanels.filter((id) =>
+		$isMobile ? $mobileActivePanel === id : panelValues[id] < 3 || expanded === id
+	);
 
 	let dragPrevious: PanelId | null = null;
 	let dragOpened = false;
@@ -119,7 +122,7 @@
 		if (layoutKey === lastLayoutKey) return;
 		const initial = lastLayoutKey === null;
 		lastLayoutKey = layoutKey;
-		if (initial) return;
+		if (initial || $isMobile) return;
 		before = new Map(
 			activePanels.map((id) => [id, elements[id]?.getBoundingClientRect().height ?? 0])
 		);
@@ -149,7 +152,7 @@
 				{#if unavailable(id, documentPanelsAvailable)}
 					<PanelPlaceholder name={panelNames[id]} />
 				{:else}
-					<div class="panel-body" in:panelIn={{ delay: stagger(id) }}>
+					<div class="panel-body" in:panelIn={{ delay: stagger(id), disabled: $isMobile }}>
 						{#if id === 'autoflowPanel'}
 							<AutoflowPanel />
 						{:else if id === 'cardMirrorPanel'}
@@ -177,7 +180,7 @@
 				{/if}
 			</div>
 		{/each}
-		{#if collapsedPanels.length > 0}
+		{#if !$isMobile && collapsedPanels.length > 0}
 			<div class="panel auto-size collapsed-buttons">
 				{#each collapsedPanels as id (id)}
 					<div

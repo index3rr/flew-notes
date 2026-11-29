@@ -18,6 +18,11 @@
 			<div class="above"><h2>v2.0.0</h2></div>
 			<ul>
 				<li>
+					Flew finally fits on your phone. Swipe across speeches, tap twice to edit a cell, or hold
+					and tap to group arguments. Editing buttons live in the dock, and the panels you enabled
+					are one tap away.
+				</li>
+				<li>
 					Telemetry choice in onboarding; batched usage counts, completed workflows and deduplicated
 					errors replace per-box events and flow uploads. Fresh installs start with telemetry off.
 				</li>
@@ -479,6 +484,7 @@
 		padding-top: calc(var(--button-size) + var(--padding) * 2);
 		width: min(calc(100vw - var(--padding) * 2), 500px);
 		height: min(calc(100vh - var(--padding) * 2), min-content);
+		height: min(calc(100dvh - var(--padding) * 2), min-content);
 		box-sizing: border-box;
 		display: grid;
 		grid-template-columns: 1fr;

@@ -20,6 +20,7 @@
 		padding-top: calc(var(--button-size) + var(--padding-big) + var(--padding));
 		width: min(calc(100vw - var(--padding) * 2), 400px);
 		height: min(calc(100vh - var(--padding) * 2), min-content);
+		height: min(calc(100dvh - var(--padding) * 2), min-content);
 		box-sizing: border-box;
 
 		overflow: scroll;

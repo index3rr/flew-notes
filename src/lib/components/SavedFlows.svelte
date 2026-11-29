@@ -79,6 +79,9 @@
 
 		gap: var(--padding);
 	}
+	:global(body.mobile) .above {
+		min-width: 0;
+	}
 	.view {
 		min-height: 0;
 		overflow-y: auto;

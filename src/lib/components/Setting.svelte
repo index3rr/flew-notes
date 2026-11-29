@@ -176,8 +176,10 @@
 		transition: opacity var(--transition-speed);
 		margin: 0;
 	}
-	.top:hover p.info {
-		opacity: 1;
+	@media (hover: hover) {
+		.top:hover p.info {
+			opacity: 1;
+		}
 	}
 	.hidden {
 		color: var(--this-text-weak);
@@ -191,10 +193,20 @@
 		opacity: 0;
 	}
 	@media (max-width: 800px) {
+		.above h2 {
+			width: auto;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
 		.above {
 			flex-direction: column;
 			align-items: flex-start;
 			gap: 0;
+		}
+	}
+	@media (hover: none) {
+		p.info {
+			opacity: 1;
 		}
 	}
 </style>

@@ -19,14 +19,17 @@
 	import Flower from '$lib/components/scenes/Flower.svelte';
 
 	// Hero copy. Empty strings are hidden.
-	const tagline = "The only flowing app that doesnt suck.";
+	const tagline = 'The only flowing app that doesnt suck.';
 	const subtitle = '';
 	const beginLabel = 'Flow';
 
 	// Footer copy. Links without text are skipped, and empty notes are hidden.
 	const footerLinks: { text: string; href: string }[] = [
 		{ text: 'Source Code on Github', href: 'https://github.com/index3rr/flew-notes' },
-		{ text: 'This project is a fork of Flower', href: 'https://github.com/Ashwagandhae/debate-flow' }
+		{
+			text: 'This project is a fork of Flower',
+			href: 'https://github.com/Ashwagandhae/debate-flow'
+		}
 	];
 	const footerNotes: string[] = ['', ''];
 
@@ -189,7 +192,7 @@
 
 <style>
 	:global(body) {
-		width: 100vw;
+		width: 100%;
 		height: 100vh;
 		margin: 0;
 		padding: 0;
@@ -406,7 +409,7 @@
 			font-size: 2rem;
 		}
 		article {
-			width: calc(100vw - 2rem);
+			width: calc(100% - var(--padding-big) * 2);
 		}
 		section.demo {
 			padding-top: 6rem;
@@ -424,6 +427,14 @@
 		}
 		.tryagain .tryit {
 			padding: 1rem;
+			max-width: 100%;
+			box-sizing: border-box;
+			overflow-wrap: anywhere;
+		}
+		section.title .tryit {
+			max-width: 100%;
+			box-sizing: border-box;
+			padding-inline: var(--padding-big);
 		}
 	}
 </style>

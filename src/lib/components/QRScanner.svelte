@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { openTopPopup } from '$lib/models/popup';
+	import Message from './Message.svelte';
 	import QrScanner from 'qr-scanner';
 	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
 
@@ -7,6 +9,8 @@
 	let scanner: QrScanner | null = null;
 	let error: string | null = null;
 	let cameraReady = false;
+	let destroyed = false;
+	let stream: MediaStream | undefined;
 
 	function getScanRegion(video: HTMLVideoElement) {
 		// Scan the whole camera frame. The library default crops to a centered 2/3
@@ -42,19 +46,45 @@
 			}
 		});
 		scanner.setInversionMode('both');
-		void scanner
-			.start()
-			.then(() => {
-				cameraReady = true;
-				video.scrollIntoView({ block: 'nearest' });
-			})
-			.catch((reason: unknown) => {
-				error =
-					reason instanceof Error ? reason.message : String(reason || 'Could not start the camera');
-			});
+		void startCamera();
 	});
 
-	onDestroy(() => scanner?.destroy());
+	async function startCamera() {
+		try {
+			const camera = await navigator.mediaDevices.getUserMedia({
+				video: { facingMode: { ideal: 'environment' } },
+				audio: false
+			});
+			if (destroyed) {
+				camera.getTracks().forEach((track) => track.stop());
+				return;
+			}
+			stream = camera;
+			video.srcObject = camera;
+			await scanner?.start();
+			if (destroyed) return;
+			cameraReady = true;
+			video.scrollIntoView({ block: 'nearest' });
+		} catch (reason) {
+			if (destroyed) return;
+			error =
+				reason instanceof Error ? reason.message : String(reason || 'Could not start the camera');
+			if (
+				reason instanceof Error &&
+				['NotAllowedError', 'PermissionDeniedError'].includes(reason.name)
+			)
+				openTopPopup(Message, 'Camera access', {
+					message: 'Allow camera access in your browser to scan a collaboration QR code.',
+					error: true
+				});
+		}
+	}
+
+	onDestroy(() => {
+		destroyed = true;
+		scanner?.destroy();
+		stream?.getTracks().forEach((track) => track.stop());
+	});
 </script>
 
 <div class="scanner">

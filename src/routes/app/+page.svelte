@@ -1,4 +1,13 @@
 <script lang="ts">
+	import {
+		isMobile,
+		isCoarse,
+		keyboardInset,
+		mobileActivePanel,
+		mobilePanelsOpen
+	} from '$lib/models/viewport';
+	import MobileSpeechClock from '$lib/components/MobileSpeechClock.svelte';
+	import MobileTabStrip from '$lib/components/MobileTabStrip.svelte';
 	import Tutorial from '$lib/components/Tutorial.svelte';
 	import Onboarding from '$lib/components/Onboarding.svelte';
 	import PanelGuide from '$lib/components/panels/PanelGuide.svelte';
@@ -14,6 +23,7 @@
 	import AddTab from '$lib/components/AddTab.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import FlowLibrarySetup from '$lib/components/FlowLibrarySetup.svelte';
+	import { editingBoxId } from '$lib/models/selection';
 	import { documentTitle } from '$lib/models/document';
 	import {
 		restoreLibrary,
@@ -41,10 +51,10 @@
 	import Settings from '$lib/components/Settings.svelte';
 	import Share from '$lib/components/Share.svelte';
 	import { dev } from '$app/environment';
-	import { openPopup } from '$lib/models/popup';
+	import { openPopup, popups } from '$lib/models/popup';
 	import type { FlowId, Nodes } from '$lib/models/node';
 	import { disconnectCardMirror, acceptCardMirrorLink } from '$lib/models/cardMirror';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { activeMouse, nodes, pendingAction, frozen } from '$lib/models/store';
 	import { createKeyDownHandler } from '$lib/models/key';
 	import Prelude from '$lib/components/Prelude.svelte';
@@ -53,7 +63,7 @@
 	import Help from '$lib/components/Help.svelte';
 	import { settings } from '$lib/models/settings';
 	import PanelContainer from '$lib/components/PanelContainer.svelte';
-	import { panelIds, panelSide } from '$lib/models/panels';
+	import { panelIds, panelIcons, panelNames, panelSide, type PanelId } from '$lib/models/panels';
 	import { history } from '$lib/models/history';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
 	import { isChangelogVersionCurrent } from '$lib/models/version';
@@ -155,13 +165,35 @@
 		});
 	});
 
+	let enabledPanels: PanelId[] = [];
 	let hasRightPanels = false;
-	let panelSubUnsub = settings.subscribe([...panelIds], () => {
-		hasRightPanels = panelIds.some(
-			(id) => panelSide(settings.data[id].value as number) === 'right'
-		);
-	});
-	onDestroy(panelSubUnsub);
+	onDestroy(
+		settings.subscribe([...panelIds], () => {
+			enabledPanels = panelIds.filter((id) => panelSide(Number(settings.data[id].value)));
+			hasRightPanels = enabledPanels.some(
+				(id) => panelSide(Number(settings.data[id].value)) === 'right'
+			);
+		})
+	);
+	$: if (!$mobileActivePanel || !enabledPanels.includes($mobileActivePanel))
+		$mobileActivePanel = enabledPanels[0] ?? null;
+	$: if (!$isMobile) $mobilePanelsOpen = false;
+	$: mobileGuide = $isMobile && Boolean($panelTutorial || ($showTutorial && $tutorialDocked));
+
+	function togglePanels() {
+		if ($mobilePanelsOpen) {
+			$mobilePanelsOpen = false;
+			void tick().then(() => dock?.querySelector('button')?.focus());
+		} else {
+			$editingBoxId = null;
+			(document.activeElement as HTMLElement | null)?.blur();
+			$mobilePanelsOpen = true;
+			void tick().then(() => panelNav?.querySelector('button')?.focus());
+		}
+	}
+
+	let dock: HTMLDivElement;
+	let panelNav: HTMLElement;
 	onDestroy(disconnectCardMirror);
 	let showFlowLibraryBar = true;
 	onDestroy(
@@ -171,15 +203,19 @@
 	);
 
 	let showToolbar = true;
+	let showNavigationButtons = true;
+	$: showMobileToolbar = showToolbar || ($isCoarse && showNavigationButtons);
 	onDestroy(
 		settings.subscribe(
 			[
 				'showUndoRedoButtons',
 				'showBoxCreationButtons',
 				'showQuickExtensionButtons',
-				'showBoxFormatButtons'
+				'showBoxFormatButtons',
+				'showNavigationButtons'
 			],
 			() => {
+				showNavigationButtons = Boolean(settings.data.showNavigationButtons.value);
 				showToolbar = [
 					'showUndoRedoButtons',
 					'showBoxCreationButtons',
@@ -191,6 +227,8 @@
 	);
 
 	function clickTab(id: FlowId) {
+		$mobilePanelsOpen = false;
+		if ($isCoarse) $editingBoxId = null;
 		blurFlow();
 		$selectedFlowId = id;
 		focusFlow();
@@ -349,6 +387,7 @@
 			maybeSaveNodes();
 	}
 	function handleKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && $mobilePanelsOpen && !$popups.length) togglePanels();
 		$activeMouse = false;
 		keyDownHandler(e);
 	}
@@ -512,9 +551,17 @@
 		hidden
 		on:change={(event) => readUpload(event, $library.connected && !$library.imported)}
 	/>
-	<div class="grid" class:showPrelude={!$documentOpen}>
+	<div
+		class="grid"
+		class:mobile={$isMobile}
+		class:mobileGuide
+		class:keyboardOpen={$isMobile && $keyboardInset > 0}
+		class:sheetGuide={$isMobile && $mobilePanelsOpen && Boolean($panelTutorial)}
+		class:sheetOpen={$isMobile && $mobilePanelsOpen}
+		class:showPrelude={!$documentOpen}
+	>
 		<div class="sidebar">
-			<div class="sidebar-head">
+			<div class="sidebar-head" inert={$isMobile && $mobilePanelsOpen}>
 				<div class="header">
 					<ButtonBar
 						wrap
@@ -522,7 +569,7 @@
 							{
 								icon: 'help',
 								ariaLabel: 'Help',
-								tutorialHighlight: 7,
+								tutorialHighlight: $isCoarse ? null : 7,
 								onclick: () => openPopup(Help, 'Help'),
 								tooltip: $isChangelogVersionCurrent ? 'help' : 'new updates',
 								notification: !$isChangelogVersionCurrent
@@ -596,6 +643,7 @@
 						? 'Not saved to disk'
 						: $saveStatus}
 				</p>
+				{#if $isMobile}<MobileSpeechClock />{/if}
 				{#if libraryError && $nodes.root.children.length}<p role="alert">{libraryError}</p>{/if}
 			</div>
 			<PanelContainer
@@ -608,16 +656,32 @@
 			/>
 		</div>
 		{#if $documentOpen}
+			{#if $isMobile}
+				<div class="mobile-tabs" inert={$mobilePanelsOpen}>
+					<MobileTabStrip
+						selectedFlowId={$selectedFlowId}
+						{clickTab}
+						{addFlow}
+						bind:switchSpeakers
+					/>
+				</div>
+			{/if}
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}
 				{#key $selectedFlowId}
-					<div class="title" class:full-width={!showToolbar} use:highlightTutorial={1}>
+					<div
+						class="title"
+						inert={$isMobile && $mobilePanelsOpen}
+						class:full-width={!showToolbar}
+						use:highlightTutorial={1}
+					>
 						<Title flowId={$selectedFlowId} deleteSelf={() => deleteFlowAndFocus()} />
 					</div>
-					{#if showToolbar}<div class="box-control">
+					{#if showToolbar && !$isMobile}<div class="box-control">
 							<BoxControl flowId={$selectedFlowId} />
 						</div>{/if}
 					<div
 						class="flow"
+						inert={$isMobile && $mobilePanelsOpen}
 						use:highlightTutorial={$tutorialStep === 3 ? 3 : null}
 						class:customScrollbar={settings.data.customScrollbar.value}
 						on:scroll={fixScroll}
@@ -626,9 +690,9 @@
 					</div>
 				{/key}
 			{:else}
-				<div class="flow empty-flow">
+				<div class="flow empty-flow" inert={$isMobile && $mobilePanelsOpen}>
 					<div class="empty-document">
-						<AddTab {addFlow} bind:switchSpeakers /><Button
+						{#if !$isMobile}<AddTab {addFlow} bind:switchSpeakers />{/if}<Button
 							icon="undo"
 							text="Undo"
 							disabled={!history.canUndo('root', $pendingAction)}
@@ -638,7 +702,7 @@
 				</div>
 			{/if}
 		{:else}
-			<div class="prelude">
+			<div class="prelude" inert={$isMobile && $mobilePanelsOpen}>
 				{#if showFlowLibraryBar && (!$showTutorial || $tutorialStep === 4)}
 					<FlowLibrarySetup bind:busy={libraryBusy} bind:error={libraryError} />
 				{/if}
@@ -654,11 +718,62 @@
 				</div>
 			</div>
 		{/if}
-		{#if hasRightPanels || ($showTutorial && $tutorialDocked) || $panelTutorial}
+		{#if mobileGuide}
+			<div class="tutorial-card mobile-tutorial" inert={$mobilePanelsOpen && !$panelTutorial}>
+				{#if $panelTutorial}<PanelGuide panel={$panelTutorial} />{:else}<Tutorial panel />{/if}
+			</div>
+		{/if}
+
+		{#if $isMobile}
+			<div class="mobile-dock" bind:this={dock} inert={$mobilePanelsOpen}>
+				<Button
+					icon="tabs"
+					ariaLabel="Open panels"
+					tooltip="open panels"
+					tutorialHighlight={$isCoarse ? 7 : null}
+					on:click={togglePanels}
+				/>
+				{#if showMobileToolbar && $selectedFlowId && $nodes[$selectedFlowId]}
+					<div class="box-control">
+						<BoxControl flowId={$selectedFlowId} />
+					</div>
+				{/if}
+			</div>
+			{#if $mobilePanelsOpen}
+				<div class="sheet-back" aria-hidden="true" />
+				<nav class="panel-nav" aria-label="Panels" bind:this={panelNav}>
+					<Button
+						icon="delete"
+						ariaLabel="Close panels"
+						tooltip="close panels"
+						on:click={togglePanels}
+					/>
+					<div class="panel-choices">
+						{#each enabledPanels as id (id)}
+							<Button
+								icon={panelIcons[id]}
+								ariaLabel={panelNames[id]}
+								tooltip={panelNames[id]}
+								toggled={$mobileActivePanel === id}
+								on:click={() => ($mobileActivePanel = id)}
+							/>
+						{:else}
+							<Button
+								icon="gear"
+								text="Panel settings"
+								on:click={() => openPopup(Settings, 'Settings', { initialGroup: 'Panels' })}
+							/>
+						{/each}
+					</div>
+				</nav>
+			{/if}
+		{/if}
+
+		{#if hasRightPanels || (!$isMobile && (($showTutorial && $tutorialDocked) || $panelTutorial))}
 			<div class="right-sidebar">
-				{#if $panelTutorial}<div class="tutorial-card">
+				{#if !$isMobile && $panelTutorial}<div class="tutorial-card">
 						<PanelGuide panel={$panelTutorial} />
-					</div>{:else if $showTutorial && $tutorialDocked}<div class="tutorial-card">
+					</div>{:else if !$isMobile && $showTutorial && $tutorialDocked}<div class="tutorial-card">
 						<Tutorial panel />
 					</div>{/if}
 				<PanelContainer
@@ -701,9 +816,13 @@
 		gap: var(--padding-big);
 		font-size: 1.5em;
 	}
+	:global(html:has(body.app)) {
+		overscroll-behavior: none;
+	}
 	:global(body.app) {
 		overflow-x: clip;
 		overflow-y: clip;
+		overscroll-behavior: none;
 	}
 	.grid {
 		display: grid;
@@ -712,7 +831,8 @@
 			'sidebar title box-control'
 			'sidebar flow flow';
 		grid-template-columns: var(--sidebar-width) minmax(0, 1fr) auto;
-		padding: var(--main-margin);
+		padding: calc(var(--main-margin) + var(--safe-top)) calc(var(--main-margin) + var(--safe-right))
+			calc(var(--main-margin) + var(--safe-bottom)) calc(var(--main-margin) + var(--safe-left));
 		width: 100%;
 		height: 100%;
 		box-sizing: border-box;
@@ -726,7 +846,7 @@
 	}
 	.grid.showPrelude {
 		grid-template-areas: 'sidebar prelude';
-		grid-template-columns: var(--sidebar-width) auto;
+		grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 	}
 	.grid.showPrelude:has(.right-sidebar) {
 		grid-template-areas: 'sidebar prelude right-sidebar';
@@ -844,11 +964,233 @@
 		flex-direction: column;
 		gap: var(--gap);
 		position: relative;
-		width: calc(100vw - var(--sidebar-width) - var(--gap) * 3);
+		width: 100%;
 		height: var(--main-height);
 		grid-area: prelude;
 	}
 	.grid.showPrelude:has(.right-sidebar) .prelude {
 		width: auto;
+	}
+	.grid.mobile {
+		--title-height: calc(var(--button-size) + min(var(--padding) * 2, 4dvh));
+		gap: min(var(--gap), 2dvh) min(var(--gap), 2vw);
+		padding: calc(min(var(--main-margin), 2dvh) + var(--safe-top))
+			calc(min(var(--main-margin), 2vw) + var(--safe-right))
+			calc(min(var(--main-margin), 2dvh) + var(--safe-bottom))
+			calc(min(var(--main-margin), 2vw) + var(--safe-left));
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: 'head' 'tabs' 'title' 'flow' 'dock';
+		grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+		position: fixed;
+		inset: 0 0 var(--keyboard-inset);
+		height: auto;
+	}
+	.grid.mobile.showPrelude {
+		grid-template-areas: 'head' 'prelude' 'dock';
+		grid-template-rows: auto minmax(0, 1fr) auto;
+	}
+	.mobile .sidebar {
+		display: contents;
+	}
+	.mobile .sidebar > :global(.panel-container),
+	.mobile .right-sidebar {
+		display: none;
+	}
+	.mobile .sidebar-head {
+		grid-area: head;
+		padding: min(var(--padding), 2dvh) min(var(--padding), 2vw);
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--padding-small);
+	}
+	.mobile .header {
+		padding: 0;
+		max-width: 100%;
+	}
+	.mobile .header :global(.showButtons) {
+		gap: min(var(--padding), 2vw);
+	}
+	:global(body.coarse) .mobile .sidebar-head :global(button.top),
+	:global(body.coarse) .mobile .title :global(button.top),
+	:global(body.coarse) .mobile-dock :global(button.top) {
+		box-sizing: border-box;
+		width: var(--button-size);
+		height: var(--button-size);
+		padding: 0;
+		justify-content: center;
+	}
+	:global(body.coarse) .mobile .sidebar-head :global(button.top svg),
+	:global(body.coarse) .mobile .title :global(button.top svg),
+	:global(body.coarse) .mobile-dock :global(button.top svg) {
+		scale: 0.65;
+	}
+
+	.mobile .document-heading {
+		flex: 1 1 12ch;
+		min-width: 0;
+	}
+	.mobile .document-title,
+	.mobile .title :global(.text),
+	.mobile .box-control > :global(.top) {
+		padding: min(var(--padding), 2dvh) min(var(--padding), 2vw);
+	}
+	.mobile .title :global(.top) {
+		min-width: 0;
+	}
+	.mobile .title :global(.text) {
+		min-width: 0;
+		flex: 1;
+	}
+	.mobile .title :global(.button) {
+		padding-block: min(var(--padding), 2dvh);
+	}
+	.mobile .title :global(.content) {
+		gap: min(var(--padding), 2vw);
+		padding-right: min(var(--padding), 2vw);
+	}
+
+	.mobile-tabs {
+		grid-area: tabs;
+		min-width: 0;
+		background: var(--background);
+		border-radius: var(--border-radius);
+	}
+	.mobile .title.full-width,
+	.mobile .flow.empty-flow {
+		grid-column: auto;
+	}
+	.mobile .flow.empty-flow {
+		grid-row: auto;
+	}
+	.mobile .flow,
+	.mobile .prelude {
+		height: 100%;
+		min-height: 0;
+	}
+	.mobile .flow {
+		--view-height: 100%;
+		container-type: size;
+		scroll-snap-type: x proximity;
+	}
+	.mobile .box-control {
+		min-width: 0;
+		overflow-x: auto;
+		overflow-y: clip;
+	}
+	.mobile .prelude {
+		overflow: hidden;
+	}
+	.mobile-dock {
+		grid-area: dock;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		min-width: 0;
+		padding-inline: var(--padding-small);
+		border-radius: var(--border-radius);
+		background: var(--background);
+	}
+	.mobile .box-control {
+		flex: 1;
+	}
+	.sheet-back,
+	.panel-nav,
+	.mobile.sheetOpen .sidebar > :global(.panel-container),
+	.mobile.sheetOpen .right-sidebar {
+		position: fixed;
+		inset-inline: var(--safe-left) var(--safe-right);
+		display: flex;
+	}
+	.sheet-back {
+		inset: 0;
+		z-index: 20;
+		background: var(--background);
+	}
+	.panel-nav {
+		z-index: 22;
+		top: var(--safe-top);
+		height: var(--title-height);
+		align-items: center;
+		padding-inline: var(--padding);
+	}
+	.panel-nav :global(button.top) {
+		padding: min(var(--padding), 2dvh);
+	}
+	.panel-choices {
+		display: flex;
+		min-width: 0;
+		overflow-x: auto;
+	}
+	.mobile.sheetOpen .sidebar > :global(.panel-container),
+	.mobile.sheetOpen .right-sidebar {
+		z-index: 21;
+		top: calc(var(--safe-top) + var(--title-height));
+		bottom: calc(var(--safe-bottom) + var(--keyboard-inset));
+		width: auto;
+		height: auto;
+		pointer-events: none;
+	}
+	.mobile.sheetOpen :global(.panel),
+	.mobile.sheetOpen .tutorial-card {
+		pointer-events: auto;
+	}
+	.grid.mobileGuide {
+		--mobile-guide-height: min(30dvh, 14em);
+		grid-template-areas: 'head' 'tabs' 'title' 'flow' 'tutorial' 'dock';
+		grid-template-rows: auto auto auto minmax(0, 1fr) var(--mobile-guide-height) auto;
+	}
+	.grid.mobileGuide.showPrelude {
+		grid-template-areas: 'head' 'prelude' 'tutorial' 'dock';
+		grid-template-rows: auto minmax(0, 1fr) var(--mobile-guide-height) auto;
+	}
+	.mobile-tutorial {
+		grid-area: tutorial;
+		min-height: 0;
+	}
+	.sheetGuide .mobile-tutorial {
+		position: fixed;
+		inset-inline: var(--safe-left) var(--safe-right);
+		bottom: calc(var(--safe-bottom) + var(--keyboard-inset));
+		height: var(--mobile-guide-height);
+		z-index: 22;
+	}
+	.mobile.sheetOpen.sheetGuide .sidebar > :global(.panel-container),
+	.mobile.sheetOpen.sheetGuide .right-sidebar {
+		bottom: calc(var(--safe-bottom) + var(--keyboard-inset) + var(--mobile-guide-height));
+	}
+	@media (max-height: 500px) and (pointer: coarse) {
+		.grid.mobile:not(.showPrelude) {
+			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+			grid-template-areas: 'head head' 'tabs title' 'flow flow' 'dock dock';
+			grid-template-rows: auto auto minmax(0, 1fr) auto;
+		}
+		.grid.mobileGuide:not(.showPrelude) {
+			grid-template-areas: 'head head' 'tabs title' 'flow tutorial' 'dock dock';
+		}
+	}
+	.grid.keyboardOpen:has(.flow:focus-within) {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: 'flow' 'dock';
+		grid-template-rows: minmax(0, 1fr) auto;
+	}
+	.grid.keyboardOpen:has(.flow:focus-within) .sidebar-head,
+	.grid.keyboardOpen:has(.flow:focus-within) .mobile-tabs,
+	.grid.keyboardOpen:has(.flow:focus-within) .title,
+	.grid.keyboardOpen:has(.flow:focus-within) .mobile-tutorial {
+		display: none;
+	}
+	@media (max-height: 300px) and (pointer: coarse) {
+		.grid.mobile:has(.flow:focus-within) {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-areas: 'flow' 'dock';
+			grid-template-rows: minmax(0, 1fr) auto;
+		}
+		.grid.mobile:has(.flow:focus-within) .sidebar-head,
+		.grid.mobile:has(.flow:focus-within) .mobile-tabs,
+		.grid.mobile:has(.flow:focus-within) .title,
+		.grid.mobile:has(.flow:focus-within) .mobile-tutorial {
+			display: none;
+		}
 	}
 </style>

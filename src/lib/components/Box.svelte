@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isMobile, isCoarse, keyboardInset } from '$lib/models/viewport';
 	import {
 		startBoxDrag,
 		canDropBoxes,
@@ -6,6 +7,12 @@
 		selectionRoots,
 		boxDropPosition
 	} from '$lib/models/panelDrag';
+	import {
+		focusChild as focusChildOf,
+		focusSibling as focusNextSibling,
+		navigateBox
+	} from '$lib/models/boxNavigation';
+	import { pasteCells } from '$lib/models/boxClipboard';
 	import { readEvidenceTransfer, copyBoxes } from '$lib/integrations/cardmirror/clipboard';
 	import { validSerializedBoxes } from '$lib/models/node';
 	import Text from './Text.svelte';
@@ -22,8 +29,6 @@
 		getParentFlowId,
 		checkIdBox,
 		getAdjacentBox,
-		getAdjacentAcrossFlows,
-		getColumnName,
 		getNode,
 		newBoxId,
 		serializeBoxSubtree,
@@ -42,7 +47,6 @@
 		deleteBox,
 		newUpdateAction,
 		toggleBoxFormat,
-		buildPasteActions,
 		newDeleteAction
 	} from '$lib/models/nodeDecorateAction';
 	import { doActionBundle } from '$lib/models/nodeAction';
@@ -53,6 +57,7 @@
 	import {
 		isSelectingWithPointer,
 		releasePointerSelection,
+		touchSelecting,
 		renderedBoxRange
 	} from '$lib/models/dragSelection';
 	import Tooltip from './Tooltip.svelte';
@@ -180,6 +185,13 @@
 		// so query the real DOM textarea from the bound root element.
 		// Scope to .content so we don't pick up descendant boxes' textareas
 		// (descendants live in .children, not .content).
+		if ($isMobile) {
+			element?.querySelector(':scope > [data-box-id]')?.scrollIntoView({
+				inline: 'nearest',
+				block: 'nearest'
+			});
+			return;
+		}
 		const textareaEl = element?.querySelector<HTMLTextAreaElement>('.content textarea');
 		if (textareaEl == null) return;
 		// find the scrollable ancestor (the flow's content container)
@@ -209,7 +221,12 @@
 				// focus the real DOM textarea with preventScroll so the browser's native scroll
 				// doesn't fire, letting us control scrolling ourselves
 				const textareaEl = element?.querySelector<HTMLTextAreaElement>('.content textarea');
-				if (textareaEl) {
+				if (
+					textareaEl &&
+					!$touchSelecting &&
+					(!$isCoarse || !settings.data.clickToSelectBoxes.value || $editingBoxId)
+				) {
+					if ($isCoarse && settings.data.clickToSelectBoxes.value) $editingBoxId = id as BoxId;
 					textareaEl.focus({ preventScroll: true });
 				}
 				scrollIntoViewWithMargin();
@@ -229,6 +246,7 @@
 		dispatchSelfFocus(id, false);
 	});
 	$: $focusId, focusChange();
+	$: if ($isMobile && $keyboardInset && $focusId === id) scrollIntoViewWithMargin();
 	$: $focusId, updateSelection();
 
 	function updateSelection() {
@@ -257,7 +275,15 @@
 		}
 	}
 
-	function handleBlur() {
+	function handleBlur(event: FocusEvent) {
+		if ($isCoarse && settings.data.clickToSelectBoxes.value) {
+			const next = event.relatedTarget;
+			if (next instanceof Element && !next.closest('.flow, .mobile-dock') && $editingBoxId === id) {
+				$editingBoxId = null;
+				resolvePendingAction($nodes);
+			}
+			return;
+		}
 		if ($focusId == id) {
 			$focusId = null;
 		}
@@ -434,55 +460,16 @@
 				require: () =>
 					((content?.length ?? 1) == 0 || (box?.isExtension ?? false)) && node.children.length == 0
 			},
-			ArrowUp: {
-				handle: () => {
-					blurSelf();
-					if (!focusAdjacent('up')) {
-						if (node.level == 1) {
-							focusParent();
-						} else {
-							focusSelf();
-						}
-					}
-				}
-			},
-			ArrowDown: {
-				handle: () => {
-					blurSelf();
-					focusAdjacent('down') || focusSelf();
-				}
-			},
+			ArrowUp: { handle: () => handleArrow('up') },
+			ArrowDown: { handle: () => handleArrow('down') },
 			Tab: {
 				handle: () => {
 					blurSelf();
-					focusSibling(index(), 1, tabReturnsToParent);
+					focusNextSibling(id as BoxId, 1, tabReturnsToParent);
 				}
 			},
-			ArrowLeft: {
-				handle: () => {
-					blurSelf;
-					focusParent();
-				}
-			},
-			ArrowRight: {
-				handle: () => {
-					if (groupParent) {
-						const child = $nodes[groupParent]?.children[0];
-						if (child) {
-							$folded.delete(groupParent);
-							$folded = $folded;
-							$focusId = child;
-						}
-						return;
-					}
-					blurSelf();
-					if (node.children.length > 0) {
-						focusChild(0, 0);
-					} else {
-						focusSelf();
-					}
-				}
-			}
+			ArrowLeft: { handle: () => handleArrow('left') },
+			ArrowRight: { handle: () => handleArrow('right') }
 		},
 		control: {
 			l: {
@@ -496,6 +483,11 @@
 		}
 	};
 	let handleKeydown = createKeyDownHandler(keyComboOptionsIndex, shiftArrowThroughCells);
+
+	function handleArrow(direction: Parameters<typeof navigateBox>[1]) {
+		if (direction !== 'left' && (direction !== 'right' || !groupParent)) blurSelf();
+		navigateBox(id as BoxId, direction);
+	}
 
 	function focusGroupReply(reply: BoxId | null | undefined, parent: BoxId) {
 		if (!reply || !$nodes[reply]) return;
@@ -621,42 +613,7 @@
 		}
 	}
 	function focusChild(childIndex: number, direction: number, defaultToSelf?: boolean) {
-		let newChildIndex = childIndex + direction;
-		// focus on parent when childIndex is before children
-		if (newChildIndex < 0) {
-			focusSelf();
-			return;
-		}
-		// if childIndex is beyond children
-		if (newChildIndex >= node.children.length) {
-			// If we rather focus self rather than a grandchild
-			if (defaultToSelf) {
-				focusSelf();
-				return;
-			}
-			// if has grandchild
-			let lastChild = $nodes[node.children[node.children.length - 1]];
-			if (lastChild == null) return;
-			if (lastChild.children.length > 0) {
-				// focus on first grandchild that isn't empty
-				let grandChildId = lastChild.children[0];
-				$focusId = grandChildId;
-			} else {
-				// stay focused
-				$focusId = id;
-			}
-		} else {
-			// if is empty, skip
-			let child = $nodes[node.children[newChildIndex]];
-			if (child == null) return;
-			if (child.value.empty && direction != 0) {
-				focusChild(newChildIndex, direction, defaultToSelf);
-			} else {
-				// focus on child
-				$focusId = node.children[newChildIndex];
-			}
-		}
-		// node = node;
+		focusChildOf(id, childIndex, direction, defaultToSelf);
 	}
 	// only focus direct child
 	function focusChildStrict(childIndex: number, direction: number): boolean {
@@ -693,31 +650,6 @@
 		return true;
 	}
 
-	function focusAdjacent(direction: 'up' | 'down'): boolean {
-		let boxId = checkIdBox($nodes, id);
-		if (boxId == null) return false;
-		const currentColName = getColumnName($nodes, boxId);
-		for (;;) {
-			let adjacentBox = getAdjacentBox($nodes, boxId, direction);
-			if (adjacentBox != null) {
-				const adjColName = getColumnName($nodes, adjacentBox);
-				if (adjColName !== currentColName) {
-					adjacentBox = null;
-				}
-			}
-			if (adjacentBox == null) {
-				adjacentBox = getAdjacentAcrossFlows($nodes, boxId, direction);
-				if (adjacentBox == null) return false;
-			}
-			if (getNode($nodes, adjacentBox).unwrap().value.empty) {
-				boxId = adjacentBox;
-				continue;
-			} else {
-				$focusId = adjacentBox;
-				return true;
-			}
-		}
-	}
 	function focusSelf() {
 		if (box?.empty) {
 			focusParent();
@@ -809,39 +741,7 @@
 		e.preventDefault();
 
 		const boxId = checkIdBox($nodes, id);
-		if (boxId == null) return;
-
-		resolvePendingAction($nodes);
-
-		const flowId = getParentFlowId($nodes, boxId).unwrap();
-
-		if ((content?.length ?? 0) === 0 && !box?.isExtension) {
-			const deleteActions = newDeleteAction($nodes, boxId);
-			const { actions: addActions, firstId } = buildPasteActions(
-				node.parent as BoxId | FlowId,
-				flowId,
-				data.boxes,
-				index()
-			);
-			doActionBundle([...deleteActions, ...addActions], flowId);
-			if (firstId) {
-				$focusId = firstId;
-				history.setPrevAfterFocus($focusId);
-			}
-		} else {
-			let startIndex = 0;
-			if (node.children[0] && $nodes[node.children[0]]?.value.isExtension) {
-				startIndex = 1;
-			}
-
-			const { actions, firstId } = buildPasteActions(boxId, flowId, data.boxes, startIndex);
-			doActionBundle(actions, flowId);
-
-			if (firstId) {
-				$focusId = firstId;
-				history.setPrevAfterFocus($focusId);
-			}
-		}
+		if (boxId) pasteCells(boxId, data.boxes);
 	}
 
 	let editAlreadyPending = false;
@@ -1120,6 +1020,7 @@
 			</div>
 			{#if !isFolded && !groupParent && node.children.length == 0 && node.level < columnCount}
 				<button
+					aria-label="Add response"
 					class={`add palette-${outsidePalette}`}
 					on:click={() => {
 						addChild(0, 0);
@@ -1133,6 +1034,7 @@
 			{/if}
 			{#if isFolded}
 				<button
+					aria-label="Unfold responses"
 					class={`unfoldButton foldParent palette-${outsidePalette}`}
 					on:click={unfold}
 					on:mousedown={preventBlur}
@@ -1143,7 +1045,7 @@
 		</div>
 	{/if}
 
-	<ul class="children" class:isFolded>
+	<ul class="children" class:isFolded inert={$isMobile && isFolded}>
 		{#each node.children as childId, _ (childId)}
 			<svelte:self
 				id={childId}
@@ -1172,7 +1074,7 @@
 	}
 
 	.content {
-		width: var(--column-width);
+		width: var(--flow-column-width);
 		height: min-content;
 		flex-direction: row;
 		display: flex;
@@ -1244,9 +1146,13 @@
 	}
 
 	.childFocus > .content,
-	.selected > .content,
-	.activeMouse .content:hover {
+	.selected > .content {
 		background: var(--this-background-indent);
+	}
+	@media (hover: hover) {
+		.activeMouse .content:hover {
+			background: var(--this-background-indent);
+		}
 	}
 	:is(.focus, .activeMouse.focus) > .content {
 		background: var(--this-background-active);
@@ -1263,11 +1169,12 @@
 		border-radius: 0 0 var(--border-radius-small) var(--border-radius-small);
 	}
 	.selected > .content {
+		--selection-tl: var(--border-radius-small);
+		--selection-tr: var(--border-radius-small);
+		--selection-br: var(--border-radius-small);
+		--selection-bl: var(--border-radius-small);
 		background: var(--this-background-active);
-		border-radius: var(--selection-tl, var(--border-radius-small))
-			var(--selection-tr, var(--border-radius-small))
-			var(--selection-br, var(--border-radius-small))
-			var(--selection-bl, var(--border-radius-small));
+		border-radius: var(--selection-tl) var(--selection-tr) var(--selection-br) var(--selection-bl);
 	}
 
 	.childless .content {
@@ -1286,7 +1193,7 @@
 		background-color: currentColor;
 		height: var(--line-width);
 		margin-left: var(--padding);
-		width: calc(var(--column-width) - var(--padding) * 2);
+		width: calc(var(--flow-column-width) - var(--padding) * 2);
 		border-radius: var(--border-radius-small);
 		margin-top: calc(-0.5 * var(--line-width));
 		position: absolute;
@@ -1326,30 +1233,42 @@
 		background-repeat: repeat-x;
 	}
 	.line.left {
-		width: calc(var(--column-width) - var(--padding));
+		width: calc(var(--flow-column-width) - var(--padding));
 		border-radius: 3px 0 0 3px;
 	}
 	.line.right {
-		width: calc(var(--column-width) - var(--padding));
+		width: calc(var(--flow-column-width) - var(--padding));
 		margin-left: 0;
 		border-radius: 0 3px 3px 0;
 	}
-	.line.left.right,
-	.activeMouse .line:hover {
-		width: calc(var(--column-width));
+	.line.left.right {
+		width: calc(var(--flow-column-width));
 		border-radius: 0;
 		margin-left: 0;
 	}
+	@media (hover: hover) {
+		.activeMouse .line:hover {
+			width: calc(var(--flow-column-width));
+			border-radius: 0;
+			margin-left: 0;
+		}
+	}
 	.childFocus > .content > .barcontainer > .line,
-	:is(.focus, .focus.activeMouse) > .content > .barcontainer > .line,
-	.activeMouse .content:hover > .barcontainer > .line {
+	:is(.focus, .focus.activeMouse) > .content > .barcontainer > .line {
 		z-index: 3;
 		color: var(--this-color-fade);
 		background-color: currentColor;
 	}
+	@media (hover: hover) {
+		.activeMouse .content:hover > .barcontainer > .line {
+			z-index: 3;
+			color: var(--this-color-fade);
+			background-color: currentColor;
+		}
+	}
 
 	.barcontainer {
-		width: var(--column-width);
+		width: var(--flow-column-width);
 	}
 	.children {
 		grid-area: b;
@@ -1363,7 +1282,7 @@
 	.groupAnchor > .children {
 		grid-area: auto;
 		position: absolute;
-		left: var(--column-width);
+		left: var(--flow-column-width);
 		top: 0;
 	}
 	.box {
@@ -1373,18 +1292,21 @@
 		height: 0;
 		overflow: hidden;
 	}
+	:global(body.mobile) .children.isFolded {
+		visibility: hidden;
+	}
 	.add,
 	.unfoldButton {
 		opacity: 0;
-		transition: background var(--transition-speed);
+		transition: opacity var(--transition-speed), background var(--transition-speed);
 		border: none;
 		display: block;
 		position: absolute;
-		transform: translateX(var(--column-width));
+		transform: translateX(var(--flow-column-width));
 		border-radius: var(--border-radius);
 		padding: var(--padding);
 		margin: var(--padding-small) var(--padding) 0 var(--padding);
-		width: calc(var(--column-width) - var(--padding) * 2);
+		width: calc(var(--flow-column-width) - var(--padding) * 2);
 		background-color: var(--this-background);
 		box-sizing: border-box;
 		height: calc(1em + var(--padding) * 2);
@@ -1404,20 +1326,38 @@
 		justify-content: flex-start;
 	}
 	.focus > .content > .add,
-	.focus > .content > .unfoldButton,
-	.activeMouse .add:hover,
-	.activeMouse .unfoldButton:hover {
+	.focus > .content > .unfoldButton {
 		opacity: 1;
 	}
+	@media (hover: hover) {
+		.activeMouse .add:hover,
+		.activeMouse .unfoldButton:hover {
+			opacity: 1;
+		}
+	}
 
-	.activeMouse .add:hover,
-	.activeMouse .unfoldButton:hover {
-		background-color: var(--this-background-indent);
+	@media (hover: hover) {
+		.activeMouse .add:hover,
+		.activeMouse .unfoldButton:hover {
+			background-color: var(--this-background-indent);
+		}
 	}
 	.add:active,
 	.activeMouse .add:active,
 	.unfoldButton:active,
 	.activeMouse .unfoldButton:active {
 		background-color: var(--this-background-active);
+	}
+	@media (hover: none) {
+		.add {
+			opacity: 1;
+		}
+	}
+	:global(body.coarse) .text {
+		box-sizing: border-box;
+		min-height: var(--button-size);
+	}
+	:global(body.coarse) .line {
+		pointer-events: none;
 	}
 </style>

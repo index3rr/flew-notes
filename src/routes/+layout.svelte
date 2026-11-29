@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { isMobile, isCoarse, keyboardInset } from '$lib/models/viewport';
+	$: document.body.classList.toggle('mobile', $isMobile);
+	$: document.body.classList.toggle('coarse', $isCoarse);
+	$: document.body.style.setProperty('--keyboard-inset', $isMobile ? `${$keyboardInset}px` : '0px');
 	import './global.css';
 	import PartnerNotifications from '$lib/components/PartnerNotifications.svelte';
 	import { preloadSelectedSpeechModel } from '$lib/models/speechModel';
@@ -288,14 +292,14 @@
 			document.body.style.setProperty('--font-size', roundedRemFontSize + 'rem');
 		})
 	);
-	onDestroy(
-		settings.subscribe(Object.keys(cssVarIndex), function (key: string) {
-			const name = cssVarIndex[key].name;
-			const value = settings.data[key].value;
-			const unit = cssVarIndex[key].unit;
-			document.body.style.setProperty(`--${name}`, `${value}${unit}`);
-		})
-	);
+	function writeCssVariable(key: string, coarse = $isCoarse) {
+		const { name, unit } = cssVarIndex[key];
+		const value = settings.data[key].value;
+		const effective = key === 'buttonSize' && coarse ? Math.max(44, Number(value)) : value;
+		document.body.style.setProperty(`--${name}`, `${effective}${unit}`);
+	}
+	onDestroy(settings.subscribe(Object.keys(cssVarIndex), (key) => writeCssVariable(key)));
+	$: writeCssVariable('buttonSize', $isCoarse);
 
 	let closeWindow = false;
 	onMount(function () {
@@ -402,8 +406,11 @@
 <style>
 	.screen {
 		background-color: var(--color-screen);
-		width: 100vw;
+		width: 100%;
 		height: 100vh;
+		height: 100dvh;
+		box-sizing: border-box;
+		padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 		position: fixed;
 		display: flex;
 		top: 0;
@@ -412,8 +419,17 @@
 		justify-content: center;
 		z-index: 999;
 	}
+	:global(body.mobile) .screen {
+		height: auto;
+		inset: 0 0 var(--keyboard-inset);
+		z-index: 1001;
+	}
+	:global(body.mobile) .popups {
+		height: 100%;
+		min-height: 0;
+	}
 	.popups {
-		width: 100vw;
+		width: 100%;
 		height: min-content;
 		display: flex;
 		align-items: center;

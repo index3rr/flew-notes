@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isMobile } from '$lib/models/viewport';
 	import { panelDrop } from '$lib/models/panelDrop';
 	import {
 		boxesMime,
@@ -119,6 +120,12 @@
 			}
 		});
 	}
+	let documentInput: HTMLInputElement;
+	function openLocalDocument() {
+		const file = documentInput.files?.[0];
+		documentInput.value = '';
+		if (file) void perform(() => openCardMirrorDocument(file.name, file));
+	}
 	function panelActions() {
 		return [
 			...($cardMirror.state !== 'connected'
@@ -135,6 +142,9 @@
 							}
 						}
 				  ]
+				: []),
+			...($isMobile && $cardMirror.state === 'connected' && $cardMirrorDocuments.supported
+				? [{ label: 'Open a DOCX in CardMirror', run: () => documentInput.click() }]
 				: []),
 			...(argument ? [{ label: 'Copy selected text', run: copyArgument }] : []),
 			...($cardMirror.state === 'connected' && argument
@@ -162,6 +172,13 @@
 	}}
 	on:drop={(event) => drop(event)}
 >
+	<input
+		type="file"
+		accept=".docx"
+		hidden
+		bind:this={documentInput}
+		on:change={openLocalDocument}
+	/>
 	<PanelHeader
 		name="CardMirror"
 		detail={$cardMirror.state === 'connected'

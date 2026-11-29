@@ -89,8 +89,10 @@
 		transition: background var(--transition-speed);
 		margin: calc(var(--padding-small)) 0;
 	}
-	.top:hover > .background {
-		background-color: var(--this-background-active);
+	@media (hover: hover) {
+		.top:hover > .background {
+			background-color: var(--this-background-active);
+		}
 	}
 	.switch {
 		position: absolute;
@@ -138,9 +140,13 @@
 		padding: var(--padding);
 		border-radius: var(--border-radius);
 	}
-	label:focus-within > li,
-	label:hover > li {
+	label:focus-within > li {
 		background-color: var(--this-background-indent);
+	}
+	@media (hover: hover) {
+		label:hover > li {
+			background-color: var(--this-background-indent);
+		}
 	}
 	label:active > li {
 		background-color: var(--this-background-active);
@@ -162,7 +168,18 @@
 		transition: opacity var(--transition-speed);
 		width: min-content;
 	}
-	label:hover > li > .optionInfo {
-		opacity: 1;
+	@media (hover: hover) {
+		label:hover > li > .optionInfo {
+			opacity: 1;
+		}
+	}
+	@media (hover: none) {
+		.optionInfo {
+			opacity: 1;
+		}
+	}
+	:global(body.coarse) label > li {
+		box-sizing: border-box;
+		min-height: var(--button-size);
 	}
 </style>

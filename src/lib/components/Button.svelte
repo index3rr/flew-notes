@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isCoarse, canHover } from '$lib/models/viewport';
 	import Icon from './Icon.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import { highlightTutorial } from '$lib/models/tutorial';
@@ -44,7 +45,8 @@
 			on:click={onclick}
 			on:mousedown={handleMouseDown}
 			class:inline
-			aria-label={ariaLabel ?? undefined}
+			aria-label={ariaLabel ??
+				(text == null && ($isCoarse || !$canHover) ? tooltip ?? undefined : undefined)}
 			disabled={!!disabled}
 		>
 			{#if notification}
@@ -86,6 +88,10 @@
 		padding: var(--padding-small);
 		vertical-align: middle;
 	}
+	:global(body.coarse) .top:not(.inline) {
+		height: auto;
+		min-height: var(--button-size);
+	}
 	.top > :global(svg) {
 		flex-shrink: 0;
 		margin: 0;
@@ -94,13 +100,21 @@
 		color: var(--this-text-weak);
 	}
 
-	.top:hover,
 	.top.notification {
 		background-color: var(--this-background-indent);
 	}
-	.top.disabled:hover,
+	@media (hover: hover) {
+		.top:hover {
+			background-color: var(--this-background-indent);
+		}
+	}
 	.top.disabled:active {
 		background: none;
+	}
+	@media (hover: hover) {
+		.top.disabled:hover {
+			background: none;
+		}
 	}
 	.top:active,
 	.top.toggled {

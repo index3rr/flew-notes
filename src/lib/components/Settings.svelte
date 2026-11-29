@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isMobile } from '$lib/models/viewport';
 	import Setting from './Setting.svelte';
 	import RoundLayouts from './RoundLayouts.svelte';
 	import { panelIds } from '$lib/models/panels';
@@ -15,8 +16,20 @@
 	onMount(async () => {
 		await tick();
 		const index = settingsGroups.findIndex((group) => group.name === initialGroup);
-		if (index >= 0) scrollToGroupHeader(index);
+		if (index >= 0) {
+			if ($isMobile) openGroup(index);
+			else scrollToGroupHeader(index);
+		}
 	});
+
+	let mobileGroup: number | null = null;
+	let content: HTMLElement;
+	function openGroup(index: number | null) {
+		mobileGroup = index;
+		void tick().then(() => {
+			if (content) content.scrollTop = 0;
+		});
+	}
 
 	export let closePopup: () => void = () => undefined;
 	onDestroy(() => {
@@ -33,7 +46,7 @@
 		settingComponents[groupIndex][index].scrollToSelf();
 	}
 	function scrollToGroupHeader(groupIndex: number) {
-		groupHeaderElements[groupIndex].scrollIntoView();
+		groupHeaderElements[groupIndex]?.scrollIntoView();
 	}
 	let groupVisibilities: boolean[];
 	let settingVisibilities: boolean[][];
@@ -70,10 +83,13 @@
 	}
 </script>
 
-<div class="top palette-plain">
-	<div class="outline">
+<div class="top palette-plain" class:mobile={$isMobile}>
+	<div class="outline" class:mobile-hidden={$isMobile && mobileGroup !== null}>
 		<div class="outlineScroll" class:customScrollbar={settings.data.customScrollbar.value}>
 			<ul>
+				{#if $isMobile}
+					<li class="title"><button on:click={() => openGroup(-1)}>Settings tools</button></li>
+				{/if}
 				{#each settingsGroups as group, groupIndex}
 					{#if groupVisibilities[groupIndex]}
 						<li
@@ -83,64 +99,79 @@
 						>
 							<button
 								on:click={() => {
-									scrollToGroupHeader(groupIndex);
+									if ($isMobile) openGroup(groupIndex);
+									else scrollToGroupHeader(groupIndex);
 								}}
 							>
 								{group.name}
 							</button>
 						</li>
 					{/if}
-					{#each group.settings as key, index}
-						{#if settingVisibilities[groupIndex][index]}
-							<li in:settingScrollerIn={{ skip: false }} out:settingScrollerOut={{ skip: false }}>
-								<button on:click={() => scrollToSettingElement(groupIndex, index)}>
-									{isPanelSetting(key) ? 'Position' : settings.data[key].name}
-								</button>
-							</li>
-						{/if}
-					{/each}
+					{#if !$isMobile}
+						{#each group.settings as key, index}
+							{#if settingVisibilities[groupIndex][index]}
+								<li in:settingScrollerIn={{ skip: false }} out:settingScrollerOut={{ skip: false }}>
+									<button on:click={() => scrollToSettingElement(groupIndex, index)}>
+										{isPanelSetting(key) ? 'Position' : settings.data[key].name}
+									</button>
+								</li>
+							{/if}
+						{/each}
+					{/if}
 				{/each}
 			</ul>
 		</div>
 	</div>
-	<div class="content" class:customScrollbar={settings.data.customScrollbar.value}>
-		<section class="controls">
-			<Button
-				icon="screen"
-				text="Round layouts"
-				on:click={() => {
-					closePopup();
-					openPopup(RoundLayouts, 'Round layouts');
-				}}
-			/>
-		</section>
-		<section class="controls">
-			<Button
-				icon="arrowRoundLeft"
-				text="reset all settings"
-				on:click={() => settings.resetToAuto()}
-			/>
-			<Button
-				icon="dots"
-				text="randomize settings"
-				tooltip="why would you click this"
-				on:click={() => settings.randomize()}
-			/>
-		</section>
-		<section class="controls">
-			<Button
-				icon="upload"
-				text="import settings"
-				tooltip="import settings from file"
-				on:click={() => openUploadDialog()}
-			/>
-			<Button
-				icon="download"
-				text="export settings"
-				tooltip="export settings to file"
-				on:click={() => downloadSettingsJson()}
-			/>
-		</section>
+	<div
+		class="content"
+		bind:this={content}
+		class:mobile-hidden={$isMobile && mobileGroup === null}
+		class:customScrollbar={settings.data.customScrollbar.value}
+	>
+		{#if $isMobile}
+			<div class="back">
+				<Button icon="arrowLeft" text="All settings" on:click={() => openGroup(null)} />
+			</div>
+		{/if}
+		{#if !$isMobile || mobileGroup === -1}
+			<section class="controls">
+				<Button
+					icon="screen"
+					text="Round layouts"
+					on:click={() => {
+						closePopup();
+						openPopup(RoundLayouts, 'Round layouts');
+					}}
+				/>
+			</section>
+			<section class="controls">
+				<Button
+					icon="arrowRoundLeft"
+					text="reset all settings"
+					on:click={() => settings.resetToAuto()}
+				/>
+				<Button
+					icon="dots"
+					text="randomize settings"
+					tooltip="why would you click this"
+					on:click={() => settings.randomize()}
+				/>
+			</section>
+			<section class="controls">
+				<Button
+					icon="upload"
+					text="import settings"
+					tooltip="import settings from file"
+					on:click={() => openUploadDialog()}
+				/>
+				<Button
+					icon="download"
+					text="export settings"
+					tooltip="export settings to file"
+					on:click={() => downloadSettingsJson()}
+				/>
+			</section>
+		{/if}
 		<section class="settings">
 			<ul>
 				<!-- {#each Object.keys(settings.data) as key, index}
@@ -148,28 +179,30 @@
          displayName={isPanelSetting(key) ? 'Position' : null} bind:this={settingComponents[index]} />
 				{/each} -->
 				{#each settingsGroups as group, groupIndex}
-					{#if groupVisibilities[groupIndex]}
-						<li
-							class="title"
-							bind:this={groupHeaderElements[groupIndex]}
-							in:settingTitleInOut={{ skip: false }}
-							out:settingTitleInOut={{ skip: false }}
-						>
-							<h1>
-								{group.name}
-							</h1>
-						</li>
-					{/if}
-					{#each group.settings as key, index}
-						{#if settingVisibilities[groupIndex][index]}
-							<Setting
-								{key}
-								setting={settings.data[key]}
-								displayName={isPanelSetting(key) ? 'Position' : null}
-								bind:this={settingComponents[groupIndex][index]}
-							/>
+					{#if !$isMobile || mobileGroup === groupIndex}
+						{#if groupVisibilities[groupIndex]}
+							<li
+								class="title"
+								bind:this={groupHeaderElements[groupIndex]}
+								in:settingTitleInOut={{ skip: false }}
+								out:settingTitleInOut={{ skip: false }}
+							>
+								<h1>
+									{group.name}
+								</h1>
+							</li>
 						{/if}
-					{/each}
+						{#each group.settings as key, index}
+							{#if settingVisibilities[groupIndex][index]}
+								<Setting
+									{key}
+									setting={settings.data[key]}
+									displayName={isPanelSetting(key) ? 'Position' : null}
+									bind:this={settingComponents[groupIndex][index]}
+								/>
+							{/if}
+						{/each}
+					{/if}
 				{/each}
 			</ul>
 		</section>
@@ -180,6 +213,7 @@
 	.top {
 		width: min(calc(100vw - var(--padding) * 2), 1100px);
 		height: min(calc(100vh - var(--padding) * 2), 700px);
+		height: min(calc(100dvh - var(--padding) * 2), 700px);
 		display: grid;
 		grid-template-columns: calc(max(150px, 20%) + var(--padding-big)) 1fr;
 	}
@@ -226,8 +260,10 @@
 		font-weight: var(--font-weight);
 		margin-left: var(--padding);
 	}
-	.outline button:hover {
-		background-color: var(--this-background-indent);
+	@media (hover: hover) {
+		.outline button:hover {
+			background-color: var(--this-background-indent);
+		}
 	}
 	.outline button:active {
 		transition: none;
@@ -282,5 +318,27 @@
 		.controls {
 			flex-direction: column;
 		}
+	}
+	.top.mobile {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+	}
+	.mobile .mobile-hidden {
+		display: none;
+	}
+	.mobile .content {
+		min-height: 0;
+		height: 100%;
+		padding-top: calc(var(--button-size) + var(--padding) * 2);
+	}
+	.mobile .outline .title button {
+		margin-top: 0;
+	}
+	.mobile .back {
+		align-self: flex-start;
+		margin-inline: var(--padding);
+	}
+	.mobile .content > .settings > ul {
+		padding-bottom: var(--padding-big);
 	}
 </style>

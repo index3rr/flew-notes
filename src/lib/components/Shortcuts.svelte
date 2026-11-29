@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isCoarse, isMobile } from '$lib/models/viewport';
 	import Shortcut from './Shortcut.svelte';
 	import { settings } from '$lib/models/settings';
 
@@ -216,7 +217,7 @@
 	}
 </script>
 
-<div class="top palette-plain">
+<div class="top palette-plain" class:mobile={$isMobile}>
 	<div class="outline">
 		<div class="outlineScroll" class:customScrollbar={settings.data.customScrollbar.value}>
 			<ul>
@@ -231,6 +232,18 @@
 		</div>
 	</div>
 	<div class="content" class:customScrollbar={settings.data.customScrollbar.value}>
+		{#if $isCoarse}
+			<section class="touch-controls">
+				<h1>Touch controls</h1>
+				<ul>
+					<li>Tap a cell to select it, then tap again to edit when click-to-select is on.</li>
+					<li>Swipe the dock to reach editing and navigation buttons.</li>
+					<li>Press and hold a cell, then tap another to select a range.</li>
+					<li>Use Cut cells and Paste cells in the dock to move arguments with their responses.</li>
+				</ul>
+			</section>
+		{/if}
+
 		<ul class="shortcut-list">
 			{#each groups as group, i}
 				<li class="group-header" bind:this={groupHeaderElements[i]}>
@@ -259,6 +272,7 @@
 	.top {
 		width: min(calc(100vw - var(--padding) * 2), 700px);
 		height: min(calc(100vh - var(--padding) * 2), 600px);
+		height: min(calc(100dvh - var(--padding) * 2), 600px);
 		display: grid;
 		grid-template-columns: calc(max(130px, 20%) + var(--padding-big)) 1fr;
 	}
@@ -302,8 +316,10 @@
 		cursor: pointer;
 	}
 
-	.outline button:hover {
-		background-color: var(--this-background-indent);
+	@media (hover: hover) {
+		.outline button:hover {
+			background-color: var(--this-background-indent);
+		}
 	}
 
 	.outline button:active {
@@ -408,5 +424,26 @@
 			margin-top: 0;
 			width: auto;
 		}
+	}
+	.top.mobile {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+	}
+	.mobile .outline {
+		display: none;
+	}
+	.mobile .content {
+		height: 100%;
+		padding-top: calc(var(--button-size) + var(--padding) * 2);
+	}
+	.touch-controls {
+		padding: var(--padding-big);
+	}
+	.mobile .shortcut-row {
+		flex-wrap: wrap;
+		gap: var(--padding-small);
+	}
+	.mobile .group-header {
+		flex-wrap: wrap;
 	}
 </style>

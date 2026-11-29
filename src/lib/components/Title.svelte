@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isCoarse } from '$lib/models/viewport';
 	import Text from './Text.svelte';
 	import Button from './Button.svelte';
 	import type { FlowId, Node, Flow } from '../models/node';
@@ -23,7 +24,7 @@
 
 	let textarea: Text;
 	function handleBlur() {
-		if ($focusId == flowId) {
+		if ($focusId == flowId && !$isCoarse) {
 			$focusId = null;
 		}
 	}

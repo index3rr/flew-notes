@@ -44,6 +44,10 @@
 		flex-direction: column;
 		gap: var(--gap);
 	}
+	:global(body.mobile) .notifications {
+		bottom: calc(var(--keyboard-inset) + var(--safe-bottom) + var(--title-height) + var(--gap) * 2);
+		right: calc(var(--safe-right) + var(--padding-big));
+	}
 	.notice {
 		background: var(--background-active);
 		color: var(--text);

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { navigateBox } from '$lib/models/boxNavigation';
+	import { isCoarse, isMobile } from '$lib/models/viewport';
+	import { editingBoxId } from '$lib/models/selection';
 	import ButtonBar from './ButtonBar.svelte';
 	import { afterUpdate, onDestroy, tick, type ComponentProps } from 'svelte';
 	import { type FlowId, type BoxId, checkIdBox, type Box, type Node } from '../models/node';
@@ -6,7 +9,7 @@
 	import { settings } from '$lib/models/settings';
 	import { history } from '$lib/models/history';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
-	import { nodes, pendingAction } from '$lib/models/store';
+	import { frozen, nodes, pendingAction } from '$lib/models/store';
 	import {
 		addNewBox,
 		addGroupReply,
@@ -21,6 +24,13 @@
 		clearSelection,
 		consumeAnchorCapture
 	} from '$lib/models/selection';
+	import { cutCellsToClipboard, cellClipboard, pasteCells } from '$lib/models/boxClipboard';
+	import {
+		finishTouchSelection,
+		releasePointerSelection,
+		touchSelecting
+	} from '$lib/models/dragSelection';
+	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import { folded } from '$lib/models/fold';
 	import { groupReplyParents } from '$lib/models/groupReply';
 
@@ -50,23 +60,28 @@
 	}
 
 	async function deleteBoxAndFocus() {
-		if (targetId == null) return;
-		let target = $nodes[targetId];
+		const id = targetId;
+		if (!id || $frozen) return;
+		const target = $nodes[id];
 		if (target == null) return;
-		let parent = $nodes[target.parent];
+		const parent = $nodes[target.parent];
 		if (parent == null) return;
-		// if target isn't only child of first level
-		if (target.children.length > 1 || parent.level >= 1) {
+		// Keep the desktop toolbar's existing deletion rule.
+		if ($isMobile || target.children.length > 1 || parent.level >= 1) {
 			// unfocus target
 			$focusId = null;
 
-			let targetIndex = parent.children.indexOf(targetId);
+			const targetIndex = parent.children.indexOf(id);
 			await tick();
+			if (!$nodes[id] || $frozen) return;
 
-			// delete target
-			deleteBox(targetId);
+			deleteBox(id);
+			if ($isMobile) {
+				$focusId =
+					parent.children[Math.min(targetIndex, parent.children.length - 1)] ?? target.parent;
+			}
 			// focus parent when empty
-			if (target.children.length <= 0) {
+			else if (target.children.length <= 0) {
 				$focusId = target.parent;
 			}
 			// focus last child when last child deleted
@@ -111,13 +126,15 @@
 		}
 		if (target.level < currentFlow.value.columns.length) {
 			addNewBox(targetId, addIndex);
+			focusCreated(target.children[addIndex]);
 		}
 	}
 
 	function focusGroupReply(reply: BoxId | null | undefined, parent: BoxId) {
 		if (!reply || !$nodes[reply]) return;
 		consumeAnchorCapture();
-		clearSelection();
+		if ($touchSelecting) finishTouchSelection();
+		else clearSelection();
 		$folded.delete(parent);
 		$folded = $folded;
 		$focusId = reply;
@@ -134,6 +151,16 @@
 		let targetIndex = parent.children.indexOf(targetId);
 		let newBoxIndex = targetIndex + direction;
 		addNewBox(target.parent, newBoxIndex);
+		focusCreated(parent.children[newBoxIndex]);
+	}
+
+	function focusCreated(id: BoxId | undefined) {
+		if (!$isMobile || !id || $frozen) return;
+		releasePointerSelection();
+		if ($touchSelecting) finishTouchSelection();
+		else clearSelection();
+		$focusId = id;
+		history.setPrevAfterFocus(id);
 	}
 
 	function extendArgument() {
@@ -152,7 +179,8 @@
 		if (target.level < currentFlow.value.columns.length - 1) {
 			addNewExtension(targetId);
 			const grandchildId = $nodes[target.children[0] as BoxId]?.children[0];
-			$focusId = grandchildId ? (grandchildId as BoxId) : targetId;
+			$focusId = grandchildId ?? targetId;
+			if ($isMobile && grandchildId) history.setPrevAfterFocus(grandchildId);
 			return;
 		}
 	}
@@ -314,6 +342,40 @@
 					disabledReason:
 						targetBox()?.children?.length === 0 ? 'no children to fold' : disabledReason
 				}
+			],
+			showNavigationButtons: [
+				...(
+					[
+						['up', 'arrowUp', 'focus cell above'],
+						['down', 'arrowDown', 'focus cell below'],
+						['left', 'arrowLeft', 'focus parent cell'],
+						['right', 'arrowRight', 'focus first response']
+					] as const
+				).map(([direction, icon, tooltip]) => ({
+					icon,
+					tooltip,
+					disabled: targetId == null,
+					disabledReason,
+					onclick: () => {
+						if (targetId) {
+							releasePointerSelection();
+							if ($isMobile && direction === 'right' && $folded.get(targetId)) {
+								$folded.delete(targetId);
+								$folded = $folded;
+							}
+							navigateBox(targetId, direction);
+						}
+					}
+				})),
+				{
+					icon: 'keyboard',
+					tooltip: 'hide keyboard',
+					onclick: () => {
+						$editingBoxId = null;
+						resolvePendingAction($nodes);
+						(document.activeElement as HTMLElement | null)?.blur();
+					}
+				}
 			]
 		};
 	}
@@ -343,18 +405,52 @@
 	function updateButtonLists() {
 		showButtons = [];
 		for (let key of Object.keys(buttonGroups)) {
-			if (buttonGroupsShow[key]) {
+			if (buttonGroupsShow[key] && (key !== 'showNavigationButtons' || $isCoarse)) {
 				showButtons = [...showButtons, ...buttonGroups[key]];
 			}
 		}
 	}
-	$: buttonGroups, buttonGroupsShow, updateButtonLists();
+	$: touchButtons = $isCoarse
+		? ([
+				...($touchSelecting
+					? [
+							{
+								icon: 'check',
+								tooltip: 'done selecting',
+								onclick: finishTouchSelection
+							}
+					  ]
+					: []),
+				{
+					icon: 'cross',
+					tooltip: 'cut cells',
+					disabled: !targetId || $frozen || Boolean(targetBox()?.value.isExtension),
+					onclick: () => {
+						if (!targetId) return;
+						cutCellsToClipboard(targetId);
+						if ($touchSelecting) finishTouchSelection();
+					}
+				},
+				{
+					icon: 'copy',
+					tooltip: 'paste cells',
+					disabled: !targetId || $frozen || !$cellClipboard.length,
+					onclick: () => {
+						if (!targetId) return;
+						if ($touchSelecting) finishTouchSelection();
+						pasteCells(targetId, $cellClipboard);
+					}
+				}
+		  ] satisfies ComponentProps<Button>[])
+		: [];
+
+	$: buttonGroups, buttonGroupsShow, $isCoarse, updateButtonLists();
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <!-- this isn't an actual interaction, its just preventing blur -->
 <div class="top" on:mousedown={preventBlur}>
-	<ButtonBar buttons={showButtons} />
+	<ButtonBar buttons={[...showButtons, ...touchButtons]} />
 </div>
 
 <style>
