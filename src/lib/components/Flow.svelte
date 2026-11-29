@@ -81,7 +81,10 @@
 <style>
 	:global(body.mobile) .top {
 		height: 100%;
-		--flow-column-width: min(var(--column-width), calc(100cqw - var(--padding) * 4));
+		--flow-column-width: min(
+			max(var(--column-width), calc(var(--button-size) + var(--padding) * 4)),
+			max(var(--button-size), calc(100cqw - var(--padding) * 4))
+		);
 		--flow-header-height: max(2.4em, calc(var(--button-size) + var(--padding) * 2));
 	}
 	:global(body.mobile) .column {
@@ -89,6 +92,7 @@
 	}
 	:global(body.mobile) .content {
 		scroll-padding-top: var(--flow-header-height);
+		padding-bottom: 60cqh;
 	}
 	.boxes {
 		position: relative;

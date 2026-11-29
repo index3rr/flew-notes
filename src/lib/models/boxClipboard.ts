@@ -39,6 +39,12 @@ export function pasteCells(target: BoxId, boxes: SerializedBox[]) {
 	const flowId = node.value.flowId;
 	const replace = !node.value.content && !node.value.isExtension;
 	const parent = replace ? node.parent : target;
+	const depth = (box: SerializedBox): number => 1 + Math.max(0, ...box.children.map(depth));
+	if (
+		node.level - Number(replace) + Math.max(...boxes.map(depth)) >
+		tree[flowId]!.value.columns.length
+	)
+		return false;
 	const index = replace
 		? tree[parent]!.children.indexOf(target)
 		: tree[node.children[0]]?.value.isExtension

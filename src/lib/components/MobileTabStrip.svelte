@@ -30,6 +30,18 @@
 		gap: var(--padding-small);
 		padding-inline: var(--padding-small);
 	}
+	.tabs :global(.addTab) {
+		flex: 0 0 auto;
+	}
+	.tabs :global(.addTab .buttons) {
+		flex-direction: row;
+		flex-wrap: nowrap;
+		gap: min(var(--padding), 2vw);
+	}
+	.tabs :global(.addTab button.top),
+	.tab :global(button) {
+		padding: min(var(--padding), 2dvh) min(var(--padding), 2vw);
+	}
 	.tab {
 		flex: 0 0 auto;
 		max-width: 50%;

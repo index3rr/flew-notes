@@ -62,8 +62,17 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 	let frame = 0;
 	let lastTime = 0;
 	let suppressClick = false;
-	let touchClick = false;
-	let touchPress: { pointerId: number; x: number; y: number; timer: number } | null = null;
+	let suppressTouchClick = false;
+	let touchPress: {
+		pointerId: number;
+		origin: BoxId;
+		target: Element;
+		x: number;
+		y: number;
+		timer: number;
+		takesTap: boolean;
+		longPressed: boolean;
+	} | null = null;
 
 	function cancelPress() {
 		if (!touchPress) return;
@@ -74,26 +83,38 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 		if (
 			touchPress?.pointerId === event.pointerId &&
 			Math.hypot(touchPress.x - event.clientX, touchPress.y - event.clientY) > 8
-		) {
+		)
 			cancelPress();
-			touchClick = false;
-		}
 	}
 	function endPress(event: PointerEvent) {
-		if (touchPress?.pointerId === event.pointerId) cancelPress();
-		if (event.type === 'pointercancel') touchClick = false;
+		const press = touchPress;
+		if (!press || press.pointerId !== event.pointerId) return;
+		cancelPress();
+		if (event.type === 'pointercancel') {
+			suppressTouchClick = false;
+			if (press.longPressed) finishTouchSelection();
+			return;
+		}
+		if (press.longPressed || !press.takesTap) return;
+		suppressTouchClick = true;
+		event.preventDefault();
+		tapCell(press.origin, press.target);
 	}
 	function resetTouch() {
 		cancelPress();
-		touchClick = false;
+		suppressTouchClick = false;
 		if (get(touchSelecting)) finishTouchSelection();
 	}
 	function escapeTouch(event: KeyboardEvent) {
 		if (event.key === 'Escape') resetTouch();
 	}
 	function touchContextMenu(event: MouseEvent) {
-		if (touchClick || get(touchSelecting)) event.preventDefault();
+		if (touchPress?.takesTap || get(touchSelecting)) event.preventDefault();
 	}
+	function touchMouseDown(event: MouseEvent) {
+		if (suppressTouchClick) event.preventDefault();
+	}
+
 	const horizontal = container.closest<HTMLElement>('.flow');
 
 	function cellAt(target: Element | null): BoxId | null {
@@ -243,7 +264,7 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 		finish();
 		suppressClick = false;
 		const origin = cellAt(target);
-		touchClick = false;
+		suppressTouchClick = false;
 		if (event.pointerType === 'touch') {
 			cancelPress();
 			if (!event.isPrimary || !origin) return;
@@ -253,14 +274,20 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 				target === document.activeElement &&
 				!target.readOnly;
 			if (editingText && !selecting) return;
-			touchClick = selecting || Boolean(settings.data.clickToSelectBoxes.value);
-			if (touchClick) event.preventDefault();
+			const takesTap = selecting || Boolean(settings.data.clickToSelectBoxes.value);
+			if (takesTap) event.preventDefault();
 			touchPress = {
 				pointerId: event.pointerId,
+				origin,
+				target,
 				x: event.clientX,
 				y: event.clientY,
+				takesTap,
+				longPressed: false,
 				timer: window.setTimeout(() => {
-					touchClick = true;
+					if (!touchPress) return;
+					touchPress.longPressed = true;
+					suppressTouchClick = true;
 					touchSelecting.set(true);
 					selectTouch(origin, true);
 				}, 500)
@@ -365,33 +392,33 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 		focusId.set(id);
 	}
 
+	function tapCell(id: BoxId, target: Element) {
+		const selected = get(selectedBoxIds);
+		const textarea = target.closest('[data-box-id]')?.querySelector('textarea');
+		const cell = get(nodes)[id];
+		if (
+			!get(touchSelecting) &&
+			textarea &&
+			selected.size === 1 &&
+			selected.has(id) &&
+			!get(frozen) &&
+			!cell?.value.isExtension
+		) {
+			editingBoxId.set(id);
+			clearSelection();
+			pointerSelectionHeld = false;
+			textarea.readOnly = false;
+			textarea.focus({ preventScroll: true });
+		} else {
+			selectTouch(id);
+		}
+	}
+
 	function click(event: MouseEvent) {
-		if (touchClick) {
-			touchClick = false;
-			const target = event.target as Element;
-			const id = cellAt(target);
-			if (!id || target.closest('button, a, [role="separator"]')) return;
+		if (suppressTouchClick) {
+			suppressTouchClick = false;
 			event.preventDefault();
 			event.stopPropagation();
-			const selected = get(selectedBoxIds);
-			const textarea = target.closest('[data-box-id]')?.querySelector('textarea');
-			const cell = get(nodes)[id];
-			if (
-				!get(touchSelecting) &&
-				textarea &&
-				selected.size === 1 &&
-				selected.has(id) &&
-				!get(frozen) &&
-				!cell?.value.isExtension
-			) {
-				editingBoxId.set(id);
-				clearSelection();
-				pointerSelectionHeld = false;
-				textarea.readOnly = false;
-				textarea.focus({ preventScroll: true });
-				return;
-			}
-			selectTouch(id);
 			return;
 		}
 		if (!suppressClick) {
@@ -476,6 +503,7 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 	window.addEventListener('blur', resetTouch);
 	window.addEventListener('keydown', escapeTouch, true);
 	container.addEventListener('contextmenu', touchContextMenu);
+	container.addEventListener('mousedown', touchMouseDown, true);
 	container.addEventListener('pointerdown', start);
 	container.addEventListener('lostpointercapture', lostCapture);
 	container.addEventListener('click', click, true);
@@ -489,6 +517,7 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 			window.removeEventListener('blur', resetTouch);
 			window.removeEventListener('keydown', escapeTouch, true);
 			container.removeEventListener('contextmenu', touchContextMenu);
+			container.removeEventListener('mousedown', touchMouseDown, true);
 			unsubscribe();
 			unsubscribeSettings();
 			resize.disconnect();

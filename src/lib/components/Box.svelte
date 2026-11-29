@@ -275,9 +275,10 @@
 		}
 	}
 
-	function handleBlur() {
+	function handleBlur(event: FocusEvent) {
 		if ($isCoarse && settings.data.clickToSelectBoxes.value) {
-			if (document.activeElement === document.body && $editingBoxId === id) {
+			const next = event.relatedTarget;
+			if (next instanceof Element && !next.closest('.flow, .mobile-dock') && $editingBoxId === id) {
 				$editingBoxId = null;
 				resolvePendingAction($nodes);
 			}
@@ -1044,7 +1045,7 @@
 		</div>
 	{/if}
 
-	<ul class="children" class:isFolded>
+	<ul class="children" class:isFolded inert={$isMobile && isFolded}>
 		{#each node.children as childId, _ (childId)}
 			<svelte:self
 				id={childId}
@@ -1168,11 +1169,12 @@
 		border-radius: 0 0 var(--border-radius-small) var(--border-radius-small);
 	}
 	.selected > .content {
+		--selection-tl: var(--border-radius-small);
+		--selection-tr: var(--border-radius-small);
+		--selection-br: var(--border-radius-small);
+		--selection-bl: var(--border-radius-small);
 		background: var(--this-background-active);
-		border-radius: var(--selection-tl, var(--border-radius-small))
-			var(--selection-tr, var(--border-radius-small))
-			var(--selection-br, var(--border-radius-small))
-			var(--selection-bl, var(--border-radius-small));
+		border-radius: var(--selection-tl) var(--selection-tr) var(--selection-br) var(--selection-bl);
 	}
 
 	.childless .content {
@@ -1290,10 +1292,13 @@
 		height: 0;
 		overflow: hidden;
 	}
+	:global(body.mobile) .children.isFolded {
+		visibility: hidden;
+	}
 	.add,
 	.unfoldButton {
 		opacity: 0;
-		transition: background var(--transition-speed);
+		transition: opacity var(--transition-speed), background var(--transition-speed);
 		border: none;
 		display: block;
 		position: absolute;

@@ -534,6 +534,7 @@ test('Help and panel menus remain scrollable with large controls in a short wind
 		.scrollIntoViewIfNeeded();
 	expect(await help.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Open panels', exact: true }).click();
 	await page.getByRole('button', { name: 'Tabs menu', exact: true }).click();
 	const menu = page.getByRole('menu', { exact: true });
 	await expect(menu).toBeVisible();

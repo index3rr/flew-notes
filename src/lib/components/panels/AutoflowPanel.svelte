@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { isMobile, mobilePanelsOpen } from '$lib/models/viewport';
-	import { nodes, frozen } from '$lib/models/store';
+	import { nodes, frozen, sideDocText } from '$lib/models/store';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
 	import { currentArgument } from '$lib/models/argumentNavigation';
 	import { pasteCells } from '$lib/models/boxClipboard';
@@ -21,10 +21,26 @@
 	import { importFlowPage } from '$lib/models/nodeDecorateAction';
 	import { documentOpen } from '$lib/models/document';
 	import { cardMirror, readCardMirrorHeadings } from '$lib/models/cardMirror';
+	import { panelSide } from '$lib/models/panels';
 	import { settings } from '$lib/models/settings';
 	function panelActions() {
 		return [
 			{ label: 'Load DOCX', run: () => input.click() },
+			...($isMobile && panelSide(Number(settings.data.notesPanel.value))
+				? [
+						{
+							label: 'Add selected block text to Notes',
+							disabled: !$documentOpen || $frozen || !selected.size,
+							run: () => {
+								const text = [...selected]
+									.sort((a, b) => a - b)
+									.map((index) => blocks[index].text || blocks[index].tags.join('\n'))
+									.join('\n\n');
+								if (text) sideDocText.update((notes) => [notes, text].filter(Boolean).join('\n'));
+							}
+						}
+				  ]
+				: []),
 			...(settings.data.autoflowCardMirrorControls.value && $cardMirror.state === 'connected'
 				? [
 						{ label: 'Read CardMirror headings', run: () => headings(false) },

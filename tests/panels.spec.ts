@@ -1071,3 +1071,26 @@ for (const colorTheme of [1, 2, 3])
 		).toBeVisible();
 		await page.keyboard.press('Escape');
 	});
+
+test('the same panel moves from the desktop sidebar into the narrow sheet', async ({ page }) => {
+	await settings(page, { notesPanel: 2, timersPanel: 0 }, 4);
+	await page.goto('/app');
+	const notes = page.locator('[data-panel="notesPanel"]');
+	await expect(notes.locator('.panel-placeholder')).toBeVisible();
+	await page.getByRole('button', { name: 'New flow', exact: true }).click();
+	const field = notes.getByPlaceholder('type notes here');
+	await field.fill('Kept while changing the viewport');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(notes).toHaveCount(1);
+	await expect(notes).toBeHidden();
+	await page.getByRole('button', { name: 'Open panels', exact: true }).click();
+	await page
+		.getByRole('navigation', { name: 'Panels', exact: true })
+		.getByRole('button', { name: 'Notes', exact: true })
+		.click();
+	await expect(field).toBeVisible();
+	await expect(field).toHaveValue('Kept while changing the viewport');
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(field).toBeVisible();
+	await expect(field).toHaveValue('Kept while changing the viewport');
+});

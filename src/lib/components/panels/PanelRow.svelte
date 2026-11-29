@@ -76,4 +76,15 @@
 		display: flex;
 		flex-shrink: 0;
 	}
+	:global(body.coarse) .panel-row {
+		flex-wrap: wrap;
+	}
+	:global(body.coarse) .content {
+		min-width: min(100%, var(--button-size));
+	}
+	:global(body.coarse) .actions {
+		flex-shrink: 1;
+		flex-wrap: wrap;
+		max-width: 100%;
+	}
 </style>

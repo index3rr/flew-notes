@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { isMobile, isCoarse, mobileActivePanel, mobilePanelsOpen } from '$lib/models/viewport';
+	import {
+		isMobile,
+		isCoarse,
+		keyboardInset,
+		mobileActivePanel,
+		mobilePanelsOpen
+	} from '$lib/models/viewport';
 	import MobileSpeechClock from '$lib/components/MobileSpeechClock.svelte';
 	import MobileTabStrip from '$lib/components/MobileTabStrip.svelte';
 	import Tutorial from '$lib/components/Tutorial.svelte';
@@ -17,6 +23,7 @@
 	import AddTab from '$lib/components/AddTab.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import FlowLibrarySetup from '$lib/components/FlowLibrarySetup.svelte';
+	import { editingBoxId } from '$lib/models/selection';
 	import { documentTitle } from '$lib/models/document';
 	import {
 		restoreLibrary,
@@ -178,6 +185,7 @@
 			$mobilePanelsOpen = false;
 			void tick().then(() => dock?.querySelector('button')?.focus());
 		} else {
+			$editingBoxId = null;
 			(document.activeElement as HTMLElement | null)?.blur();
 			$mobilePanelsOpen = true;
 			void tick().then(() => panelNav?.querySelector('button')?.focus());
@@ -220,6 +228,7 @@
 
 	function clickTab(id: FlowId) {
 		$mobilePanelsOpen = false;
+		if ($isCoarse) $editingBoxId = null;
 		blurFlow();
 		$selectedFlowId = id;
 		focusFlow();
@@ -546,6 +555,7 @@
 		class="grid"
 		class:mobile={$isMobile}
 		class:mobileGuide
+		class:keyboardOpen={$isMobile && $keyboardInset > 0}
 		class:sheetGuide={$isMobile && $mobilePanelsOpen && Boolean($panelTutorial)}
 		class:sheetOpen={$isMobile && $mobilePanelsOpen}
 		class:showPrelude={!$documentOpen}
@@ -806,6 +816,9 @@
 		gap: var(--padding-big);
 		font-size: 1.5em;
 	}
+	:global(html:has(body.app)) {
+		overscroll-behavior: none;
+	}
 	:global(body.app) {
 		overflow-x: clip;
 		overflow-y: clip;
@@ -959,6 +972,12 @@
 		width: auto;
 	}
 	.grid.mobile {
+		--title-height: calc(var(--button-size) + min(var(--padding) * 2, 4dvh));
+		gap: min(var(--gap), 2dvh) min(var(--gap), 2vw);
+		padding: calc(min(var(--main-margin), 2dvh) + var(--safe-top))
+			calc(min(var(--main-margin), 2vw) + var(--safe-right))
+			calc(min(var(--main-margin), 2dvh) + var(--safe-bottom))
+			calc(min(var(--main-margin), 2vw) + var(--safe-left));
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-areas: 'head' 'tabs' 'title' 'flow' 'dock';
 		grid-template-rows: auto auto auto minmax(0, 1fr) auto;
@@ -979,6 +998,7 @@
 	}
 	.mobile .sidebar-head {
 		grid-area: head;
+		padding: min(var(--padding), 2dvh) min(var(--padding), 2vw);
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
@@ -988,10 +1008,48 @@
 		padding: 0;
 		max-width: 100%;
 	}
+	.mobile .header :global(.showButtons) {
+		gap: min(var(--padding), 2vw);
+	}
+	:global(body.coarse) .mobile .sidebar-head :global(button.top),
+	:global(body.coarse) .mobile .title :global(button.top),
+	:global(body.coarse) .mobile-dock :global(button.top) {
+		box-sizing: border-box;
+		width: var(--button-size);
+		height: var(--button-size);
+		padding: 0;
+		justify-content: center;
+	}
+	:global(body.coarse) .mobile .sidebar-head :global(button.top svg),
+	:global(body.coarse) .mobile .title :global(button.top svg),
+	:global(body.coarse) .mobile-dock :global(button.top svg) {
+		scale: 0.65;
+	}
+
 	.mobile .document-heading {
 		flex: 1 1 12ch;
 		min-width: 0;
 	}
+	.mobile .document-title,
+	.mobile .title :global(.text),
+	.mobile .box-control > :global(.top) {
+		padding: min(var(--padding), 2dvh) min(var(--padding), 2vw);
+	}
+	.mobile .title :global(.top) {
+		min-width: 0;
+	}
+	.mobile .title :global(.text) {
+		min-width: 0;
+		flex: 1;
+	}
+	.mobile .title :global(.button) {
+		padding-block: min(var(--padding), 2dvh);
+	}
+	.mobile .title :global(.content) {
+		gap: min(var(--padding), 2vw);
+		padding-right: min(var(--padding), 2vw);
+	}
+
 	.mobile-tabs {
 		grid-area: tabs;
 		min-width: 0;
@@ -1012,7 +1070,7 @@
 	}
 	.mobile .flow {
 		--view-height: 100%;
-		container-type: inline-size;
+		container-type: size;
 		scroll-snap-type: x proximity;
 	}
 	.mobile .box-control {
@@ -1020,8 +1078,12 @@
 		overflow-x: auto;
 		overflow-y: clip;
 	}
+	.mobile .prelude {
+		overflow: hidden;
+	}
 	.mobile-dock {
 		grid-area: dock;
+		z-index: 1;
 		display: flex;
 		align-items: center;
 		min-width: 0;
@@ -1051,6 +1113,9 @@
 		height: var(--title-height);
 		align-items: center;
 		padding-inline: var(--padding);
+	}
+	.panel-nav :global(button.top) {
+		padding: min(var(--padding), 2dvh);
 	}
 	.panel-choices {
 		display: flex;
@@ -1102,6 +1167,30 @@
 		}
 		.grid.mobileGuide:not(.showPrelude) {
 			grid-template-areas: 'head head' 'tabs title' 'flow tutorial' 'dock dock';
+		}
+	}
+	.grid.keyboardOpen:has(.flow:focus-within) {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: 'flow' 'dock';
+		grid-template-rows: minmax(0, 1fr) auto;
+	}
+	.grid.keyboardOpen:has(.flow:focus-within) .sidebar-head,
+	.grid.keyboardOpen:has(.flow:focus-within) .mobile-tabs,
+	.grid.keyboardOpen:has(.flow:focus-within) .title,
+	.grid.keyboardOpen:has(.flow:focus-within) .mobile-tutorial {
+		display: none;
+	}
+	@media (max-height: 300px) and (pointer: coarse) {
+		.grid.mobile:has(.flow:focus-within) {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-areas: 'flow' 'dock';
+			grid-template-rows: minmax(0, 1fr) auto;
+		}
+		.grid.mobile:has(.flow:focus-within) .sidebar-head,
+		.grid.mobile:has(.flow:focus-within) .mobile-tabs,
+		.grid.mobile:has(.flow:focus-within) .title,
+		.grid.mobile:has(.flow:focus-within) .mobile-tutorial {
+			display: none;
 		}
 	}
 </style>

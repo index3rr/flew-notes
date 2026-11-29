@@ -2,6 +2,7 @@ import type { PanelId } from './panels';
 import { readable, writable } from 'svelte/store';
 
 function mediaStore(query: string) {
+	if (typeof matchMedia === 'undefined') return readable(false);
 	const media = matchMedia(query);
 	return readable(media.matches, (set) => {
 		const update = () => set(media.matches);

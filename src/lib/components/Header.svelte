@@ -39,4 +39,16 @@
 		position: absolute;
 		right: 0;
 	}
+	:global(body.mobile) .top {
+		justify-content: space-between;
+	}
+	:global(body.mobile) .text {
+		flex: 1;
+		min-width: 0;
+		padding-inline: var(--padding-small);
+		overflow-wrap: anywhere;
+	}
+	:global(body.mobile) .add {
+		position: static;
+	}
 </style>

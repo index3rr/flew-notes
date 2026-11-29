@@ -41,10 +41,7 @@
 		}
 	}
 	onDestroy(settings.subscribe(['fontSize'], () => autoHeight(true)));
-	$: $isCoarse, requestAnimationFrame(() => autoHeight(true));
-	onMount(() => {
-		requestAnimationFrame(() => autoHeight());
-	});
+	onMount(() => isCoarse.subscribe(() => requestAnimationFrame(() => autoHeight(true))));
 	export const focus = () => {
 		// only focus if not already focused
 		textarea.focus();
