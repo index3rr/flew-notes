@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { isMobile, isCoarse } from '$lib/models/viewport';
+	$: document.body.classList.toggle('mobile', $isMobile);
+	$: document.body.classList.toggle('coarse', $isCoarse);
 	import './global.css';
 	import PartnerNotifications from '$lib/components/PartnerNotifications.svelte';
 	import { preloadSelectedSpeechModel } from '$lib/models/speechModel';

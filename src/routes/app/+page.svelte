@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { isMobile } from '$lib/models/viewport';
+	import MobileTabStrip from '$lib/components/MobileTabStrip.svelte';
 	import Tutorial from '$lib/components/Tutorial.svelte';
 	import Onboarding from '$lib/components/Onboarding.svelte';
 	import PanelGuide from '$lib/components/panels/PanelGuide.svelte';
@@ -512,7 +514,7 @@
 		hidden
 		on:change={(event) => readUpload(event, $library.connected && !$library.imported)}
 	/>
-	<div class="grid" class:showPrelude={!$documentOpen}>
+	<div class="grid" class:mobile={$isMobile} class:showPrelude={!$documentOpen}>
 		<div class="sidebar">
 			<div class="sidebar-head">
 				<div class="header">
@@ -608,6 +610,16 @@
 			/>
 		</div>
 		{#if $documentOpen}
+			{#if $isMobile}
+				<div class="mobile-tabs">
+					<MobileTabStrip
+						selectedFlowId={$selectedFlowId}
+						{clickTab}
+						{addFlow}
+						bind:switchSpeakers
+					/>
+				</div>
+			{/if}
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}
 				{#key $selectedFlowId}
 					<div class="title" class:full-width={!showToolbar} use:highlightTutorial={1}>
@@ -628,7 +640,7 @@
 			{:else}
 				<div class="flow empty-flow">
 					<div class="empty-document">
-						<AddTab {addFlow} bind:switchSpeakers /><Button
+						{#if !$isMobile}<AddTab {addFlow} bind:switchSpeakers />{/if}<Button
 							icon="undo"
 							text="Undo"
 							disabled={!history.canUndo('root', $pendingAction)}
@@ -852,5 +864,64 @@
 	}
 	.grid.showPrelude:has(.right-sidebar) .prelude {
 		width: auto;
+	}
+	.grid.mobile {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: 'head' 'tabs' 'title' 'flow' 'box-control';
+		grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+		height: 100vh;
+		height: 100dvh;
+	}
+	.grid.mobile.showPrelude {
+		grid-template-areas: 'head' 'prelude';
+		grid-template-rows: auto minmax(0, 1fr);
+	}
+	.mobile .sidebar {
+		display: contents;
+	}
+	.mobile .sidebar > :global(.panel-container),
+	.mobile .right-sidebar {
+		display: none;
+	}
+	.mobile .sidebar-head {
+		grid-area: head;
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--padding-small);
+	}
+	.mobile .header {
+		padding: 0;
+		max-width: 100%;
+	}
+	.mobile .document-heading {
+		flex: 1 1 12ch;
+		min-width: 0;
+	}
+	.mobile-tabs {
+		grid-area: tabs;
+		min-width: 0;
+		background: var(--background);
+		border-radius: var(--border-radius);
+	}
+	.mobile .title.full-width,
+	.mobile .flow.empty-flow {
+		grid-column: auto;
+	}
+	.mobile .flow.empty-flow {
+		grid-row: auto;
+	}
+	.mobile .flow,
+	.mobile .prelude {
+		height: 100%;
+		min-height: 0;
+	}
+	.mobile .flow {
+		--view-height: 100%;
+	}
+	.mobile .box-control {
+		min-width: 0;
+		overflow-x: auto;
+		overflow-y: clip;
 	}
 </style>

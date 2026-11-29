@@ -79,6 +79,9 @@
 </div>
 
 <style>
+	:global(body.mobile) .top {
+		height: 100%;
+	}
 	.boxes {
 		position: relative;
 	}
