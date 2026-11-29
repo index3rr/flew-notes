@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { isMobile, isCoarse } from '$lib/models/viewport';
+	import { isMobile, isCoarse, keyboardInset } from '$lib/models/viewport';
 	$: document.body.classList.toggle('mobile', $isMobile);
 	$: document.body.classList.toggle('coarse', $isCoarse);
+	$: document.body.style.setProperty('--keyboard-inset', $isMobile ? `${$keyboardInset}px` : '0px');
 	import './global.css';
 	import PartnerNotifications from '$lib/components/PartnerNotifications.svelte';
 	import { preloadSelectedSpeechModel } from '$lib/models/speechModel';

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isCoarse } from '$lib/models/viewport';
 	import { onDestroy } from 'svelte';
 	import Button from './Button.svelte';
 	import Setting from './Setting.svelte';
@@ -7,6 +8,7 @@
 	import { panelHelp } from '$lib/models/panelHelp';
 	import { flushSettingChanges } from '$lib/models/telemetry';
 	export let closePopup: () => void;
+	if ($setupPending && $isCoarse) settings.setValue('clickToSelectBoxes', true);
 	if (settings.data.colorTheme.value === 0)
 		settings.setValue('colorTheme', matchMedia('(prefers-color-scheme: dark)').matches ? 2 : 1);
 	let error = '';

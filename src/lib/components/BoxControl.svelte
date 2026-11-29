@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { navigateBox } from '$lib/models/boxNavigation';
+	import { isCoarse } from '$lib/models/viewport';
+	import { editingBoxId } from '$lib/models/selection';
 	import ButtonBar from './ButtonBar.svelte';
 	import { afterUpdate, onDestroy, tick, type ComponentProps } from 'svelte';
 	import { type FlowId, type BoxId, checkIdBox, type Box, type Node } from '../models/node';
@@ -21,6 +24,8 @@
 		clearSelection,
 		consumeAnchorCapture
 	} from '$lib/models/selection';
+	import { releasePointerSelection } from '$lib/models/dragSelection';
+	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import { folded } from '$lib/models/fold';
 	import { groupReplyParents } from '$lib/models/groupReply';
 
@@ -314,6 +319,36 @@
 					disabledReason:
 						targetBox()?.children?.length === 0 ? 'no children to fold' : disabledReason
 				}
+			],
+			showNavigationButtons: [
+				...(
+					[
+						['up', 'arrowUp', 'focus cell above'],
+						['down', 'arrowDown', 'focus cell below'],
+						['left', 'arrowLeft', 'focus parent cell'],
+						['right', 'arrowRight', 'focus first response']
+					] as const
+				).map(([direction, icon, tooltip]) => ({
+					icon,
+					tooltip,
+					disabled: targetId == null,
+					disabledReason,
+					onclick: () => {
+						if (targetId) {
+							releasePointerSelection();
+							navigateBox(targetId, direction);
+						}
+					}
+				})),
+				{
+					icon: 'keyboard',
+					tooltip: 'hide keyboard',
+					onclick: () => {
+						$editingBoxId = null;
+						resolvePendingAction($nodes);
+						(document.activeElement as HTMLElement | null)?.blur();
+					}
+				}
 			]
 		};
 	}
@@ -343,12 +378,12 @@
 	function updateButtonLists() {
 		showButtons = [];
 		for (let key of Object.keys(buttonGroups)) {
-			if (buttonGroupsShow[key]) {
+			if (buttonGroupsShow[key] && (key !== 'showNavigationButtons' || $isCoarse)) {
 				showButtons = [...showButtons, ...buttonGroups[key]];
 			}
 		}
 	}
-	$: buttonGroups, buttonGroupsShow, updateButtonLists();
+	$: buttonGroups, buttonGroupsShow, $isCoarse, updateButtonLists();
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->

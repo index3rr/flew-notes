@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { isMobile } from '$lib/models/viewport';
+	import { isMobile, isCoarse, keyboardInset } from '$lib/models/viewport';
 	import {
 		startBoxDrag,
 		canDropBoxes,
@@ -7,6 +7,11 @@
 		selectionRoots,
 		boxDropPosition
 	} from '$lib/models/panelDrag';
+	import {
+		focusChild as focusChildOf,
+		focusSibling as focusNextSibling,
+		navigateBox
+	} from '$lib/models/boxNavigation';
 	import { readEvidenceTransfer, copyBoxes } from '$lib/integrations/cardmirror/clipboard';
 	import { validSerializedBoxes } from '$lib/models/node';
 	import Text from './Text.svelte';
@@ -23,8 +28,6 @@
 		getParentFlowId,
 		checkIdBox,
 		getAdjacentBox,
-		getAdjacentAcrossFlows,
-		getColumnName,
 		getNode,
 		newBoxId,
 		serializeBoxSubtree,
@@ -217,7 +220,11 @@
 				// focus the real DOM textarea with preventScroll so the browser's native scroll
 				// doesn't fire, letting us control scrolling ourselves
 				const textareaEl = element?.querySelector<HTMLTextAreaElement>('.content textarea');
-				if (textareaEl) {
+				if (
+					textareaEl &&
+					(!$isCoarse || !settings.data.clickToSelectBoxes.value || $editingBoxId)
+				) {
+					if ($isCoarse && settings.data.clickToSelectBoxes.value) $editingBoxId = id as BoxId;
 					textareaEl.focus({ preventScroll: true });
 				}
 				scrollIntoViewWithMargin();
@@ -237,6 +244,7 @@
 		dispatchSelfFocus(id, false);
 	});
 	$: $focusId, focusChange();
+	$: if ($isMobile && $keyboardInset && $focusId === id) scrollIntoViewWithMargin();
 	$: $focusId, updateSelection();
 
 	function updateSelection() {
@@ -266,6 +274,13 @@
 	}
 
 	function handleBlur() {
+		if ($isCoarse && settings.data.clickToSelectBoxes.value) {
+			if (document.activeElement === document.body && $editingBoxId === id) {
+				$editingBoxId = null;
+				resolvePendingAction($nodes);
+			}
+			return;
+		}
 		if ($focusId == id) {
 			$focusId = null;
 		}
@@ -442,55 +457,16 @@
 				require: () =>
 					((content?.length ?? 1) == 0 || (box?.isExtension ?? false)) && node.children.length == 0
 			},
-			ArrowUp: {
-				handle: () => {
-					blurSelf();
-					if (!focusAdjacent('up')) {
-						if (node.level == 1) {
-							focusParent();
-						} else {
-							focusSelf();
-						}
-					}
-				}
-			},
-			ArrowDown: {
-				handle: () => {
-					blurSelf();
-					focusAdjacent('down') || focusSelf();
-				}
-			},
+			ArrowUp: { handle: () => handleArrow('up') },
+			ArrowDown: { handle: () => handleArrow('down') },
 			Tab: {
 				handle: () => {
 					blurSelf();
-					focusSibling(index(), 1, tabReturnsToParent);
+					focusNextSibling(id as BoxId, 1, tabReturnsToParent);
 				}
 			},
-			ArrowLeft: {
-				handle: () => {
-					blurSelf;
-					focusParent();
-				}
-			},
-			ArrowRight: {
-				handle: () => {
-					if (groupParent) {
-						const child = $nodes[groupParent]?.children[0];
-						if (child) {
-							$folded.delete(groupParent);
-							$folded = $folded;
-							$focusId = child;
-						}
-						return;
-					}
-					blurSelf();
-					if (node.children.length > 0) {
-						focusChild(0, 0);
-					} else {
-						focusSelf();
-					}
-				}
-			}
+			ArrowLeft: { handle: () => handleArrow('left') },
+			ArrowRight: { handle: () => handleArrow('right') }
 		},
 		control: {
 			l: {
@@ -504,6 +480,11 @@
 		}
 	};
 	let handleKeydown = createKeyDownHandler(keyComboOptionsIndex, shiftArrowThroughCells);
+
+	function handleArrow(direction: Parameters<typeof navigateBox>[1]) {
+		if (direction !== 'left' && (direction !== 'right' || !groupParent)) blurSelf();
+		navigateBox(id as BoxId, direction);
+	}
 
 	function focusGroupReply(reply: BoxId | null | undefined, parent: BoxId) {
 		if (!reply || !$nodes[reply]) return;
@@ -629,42 +610,7 @@
 		}
 	}
 	function focusChild(childIndex: number, direction: number, defaultToSelf?: boolean) {
-		let newChildIndex = childIndex + direction;
-		// focus on parent when childIndex is before children
-		if (newChildIndex < 0) {
-			focusSelf();
-			return;
-		}
-		// if childIndex is beyond children
-		if (newChildIndex >= node.children.length) {
-			// If we rather focus self rather than a grandchild
-			if (defaultToSelf) {
-				focusSelf();
-				return;
-			}
-			// if has grandchild
-			let lastChild = $nodes[node.children[node.children.length - 1]];
-			if (lastChild == null) return;
-			if (lastChild.children.length > 0) {
-				// focus on first grandchild that isn't empty
-				let grandChildId = lastChild.children[0];
-				$focusId = grandChildId;
-			} else {
-				// stay focused
-				$focusId = id;
-			}
-		} else {
-			// if is empty, skip
-			let child = $nodes[node.children[newChildIndex]];
-			if (child == null) return;
-			if (child.value.empty && direction != 0) {
-				focusChild(newChildIndex, direction, defaultToSelf);
-			} else {
-				// focus on child
-				$focusId = node.children[newChildIndex];
-			}
-		}
-		// node = node;
+		focusChildOf(id, childIndex, direction, defaultToSelf);
 	}
 	// only focus direct child
 	function focusChildStrict(childIndex: number, direction: number): boolean {
@@ -701,31 +647,6 @@
 		return true;
 	}
 
-	function focusAdjacent(direction: 'up' | 'down'): boolean {
-		let boxId = checkIdBox($nodes, id);
-		if (boxId == null) return false;
-		const currentColName = getColumnName($nodes, boxId);
-		for (;;) {
-			let adjacentBox = getAdjacentBox($nodes, boxId, direction);
-			if (adjacentBox != null) {
-				const adjColName = getColumnName($nodes, adjacentBox);
-				if (adjColName !== currentColName) {
-					adjacentBox = null;
-				}
-			}
-			if (adjacentBox == null) {
-				adjacentBox = getAdjacentAcrossFlows($nodes, boxId, direction);
-				if (adjacentBox == null) return false;
-			}
-			if (getNode($nodes, adjacentBox).unwrap().value.empty) {
-				boxId = adjacentBox;
-				continue;
-			} else {
-				$focusId = adjacentBox;
-				return true;
-			}
-		}
-	}
 	function focusSelf() {
 		if (box?.empty) {
 			focusParent();

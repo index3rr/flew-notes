@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { nodes } from './store';
+import { frozen, nodes } from './store';
 import { settings } from './settings';
 import { focusId, selectedFlowId } from './focus';
 import { checkIdBox, type BoxId, type FlowId } from './node';
@@ -55,6 +55,7 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 	let frame = 0;
 	let lastTime = 0;
 	let suppressClick = false;
+	let touchClick = false;
 	const horizontal = container.closest<HTMLElement>('.flow');
 
 	function cellAt(target: Element | null): BoxId | null {
@@ -198,12 +199,20 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 	}
 
 	function start(event: PointerEvent) {
-		if (event.button !== 0 || event.pointerType === 'touch' || event.altKey) return;
+		if (event.button !== 0 || event.altKey) return;
 		const target = event.target as Element;
 		if (target.closest('button, a, [role="separator"]')) return;
 		finish();
 		suppressClick = false;
 		const origin = cellAt(target);
+		touchClick = false;
+		if (event.pointerType === 'touch') {
+			if (origin && settings.data.clickToSelectBoxes.value && get(editingBoxId) !== origin) {
+				event.preventDefault();
+				touchClick = true;
+			}
+			return;
+		}
 		if (
 			origin &&
 			settings.data.clickToSelectBoxes.value &&
@@ -293,6 +302,38 @@ export function dragSelect(container: HTMLElement, flowId: FlowId) {
 	}
 
 	function click(event: MouseEvent) {
+		if (touchClick) {
+			touchClick = false;
+			const target = event.target as Element;
+			const id = cellAt(target);
+			if (!id || target.closest('button, a, [role="separator"]')) return;
+			event.preventDefault();
+			event.stopPropagation();
+			const selected = get(selectedBoxIds);
+			const textarea = target.closest('[data-box-id]')?.querySelector('textarea');
+			const cell = get(nodes)[id];
+			if (
+				textarea &&
+				selected.size === 1 &&
+				selected.has(id) &&
+				!get(frozen) &&
+				!cell?.value.isExtension
+			) {
+				editingBoxId.set(id);
+				clearSelection();
+				pointerSelectionHeld = false;
+				textarea.readOnly = false;
+				textarea.focus({ preventScroll: true });
+				return;
+			}
+			editingBoxId.set(null);
+			(document.activeElement as HTMLElement | null)?.blur();
+			pointerSelectionHeld = true;
+			selectionAnchorId.set(id);
+			selectedBoxIds.set(new Set([id]));
+			focusId.set(id);
+			return;
+		}
 		if (!suppressClick) {
 			const id = cellAt(event.target as Element);
 			if (!event.shiftKey && id && get(selectedBoxIds).has(id)) {

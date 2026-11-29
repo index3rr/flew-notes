@@ -47,6 +47,7 @@ body {
 	--main-margin: var(--gap);
 	--main-height: calc(100vh - var(--main-margin) * 2);
 	--main-height: calc(100dvh - var(--main-margin) * 2);
+	--keyboard-inset: 0px;
 	--safe-top: env(safe-area-inset-top, 0px);
 	--safe-right: env(safe-area-inset-right, 0px);
 	--safe-bottom: env(safe-area-inset-bottom, 0px);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { isMobile, mobileActivePanel, mobilePanelsOpen } from '$lib/models/viewport';
+	import { isMobile, isCoarse, mobileActivePanel, mobilePanelsOpen } from '$lib/models/viewport';
 	import MobileSpeechClock from '$lib/components/MobileSpeechClock.svelte';
 	import MobileTabStrip from '$lib/components/MobileTabStrip.svelte';
 	import Tutorial from '$lib/components/Tutorial.svelte';
@@ -194,15 +194,19 @@
 	);
 
 	let showToolbar = true;
+	let showNavigationButtons = true;
+	$: showMobileToolbar = showToolbar || ($isCoarse && showNavigationButtons);
 	onDestroy(
 		settings.subscribe(
 			[
 				'showUndoRedoButtons',
 				'showBoxCreationButtons',
 				'showQuickExtensionButtons',
-				'showBoxFormatButtons'
+				'showBoxFormatButtons',
+				'showNavigationButtons'
 			],
 			() => {
+				showNavigationButtons = Boolean(settings.data.showNavigationButtons.value);
 				showToolbar = [
 					'showUndoRedoButtons',
 					'showBoxCreationButtons',
@@ -704,7 +708,7 @@
 		{#if $isMobile}
 			<div class="mobile-dock" bind:this={dock} inert={$mobilePanelsOpen}>
 				<Button icon="tabs" ariaLabel="Open panels" tooltip="open panels" on:click={togglePanels} />
-				{#if showToolbar && $selectedFlowId && $nodes[$selectedFlowId]}
+				{#if showMobileToolbar && $selectedFlowId && $nodes[$selectedFlowId]}
 					<div class="box-control">
 						<BoxControl flowId={$selectedFlowId} />
 					</div>
@@ -943,8 +947,9 @@
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-areas: 'head' 'tabs' 'title' 'flow' 'dock';
 		grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-		height: 100vh;
-		height: 100dvh;
+		position: fixed;
+		inset: 0 0 var(--keyboard-inset);
+		height: auto;
 	}
 	.grid.mobile.showPrelude {
 		grid-template-areas: 'head' 'prelude' 'dock';
@@ -1041,7 +1046,7 @@
 	.mobile.sheetOpen .right-sidebar {
 		z-index: 21;
 		top: calc(var(--safe-top) + var(--title-height));
-		bottom: var(--safe-bottom);
+		bottom: calc(var(--safe-bottom) + var(--keyboard-inset));
 		width: auto;
 		height: auto;
 		pointer-events: none;

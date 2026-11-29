@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { frozen } from '$lib/models/store';
+	import { isCoarse } from '$lib/models/viewport';
 	import { settings } from '$lib/models/settings';
 
 	export let value: string;
@@ -40,6 +41,7 @@
 		}
 	}
 	onDestroy(settings.subscribe(['fontSize'], () => autoHeight(true)));
+	$: $isCoarse, requestAnimationFrame(() => autoHeight(true));
 	onMount(() => {
 		requestAnimationFrame(() => autoHeight());
 	});
@@ -89,6 +91,10 @@
 		color: inherit;
 		white-space: var(--white-space);
 		text-decoration: inherit;
+	}
+
+	:global(body.coarse) textarea {
+		font-size: max(var(--font-size), 16px);
 	}
 
 	textarea::-webkit-scrollbar {

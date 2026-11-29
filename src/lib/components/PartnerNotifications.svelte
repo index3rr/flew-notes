@@ -45,7 +45,7 @@
 		gap: var(--gap);
 	}
 	:global(body.mobile) .notifications {
-		bottom: calc(var(--safe-bottom) + var(--title-height) + var(--gap) * 2);
+		bottom: calc(var(--keyboard-inset) + var(--safe-bottom) + var(--title-height) + var(--gap) * 2);
 		right: calc(var(--safe-right) + var(--padding-big));
 	}
 	.notice {
